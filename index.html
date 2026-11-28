@@ -55,6 +55,7 @@ nav button{flex:1;min-width:70px;background:transparent;color:var(--mu);font-siz
 <div id="toast"></div>
 <header><div style="display:flex;align-items:center;gap:10px"><button class="sec" id="mb" data-a="menu" style="display:none;padding:6px 11px;font-size:18px">☰</button><img id="hl" class="lg" alt=""><div><h1>صيدليات دراهم</h1><small id="who"></small></div></div><button class="sec" id="lo" data-a="logout" style="display:none">خروج</button></header>
 <div id="bkbar" style="display:none;padding:8px 16px 0;max-width:640px;margin:auto"><button class="sec" data-a="back">→ رجوع</button></div>
+<div id="pushbar" style="display:none;max-width:640px;margin:8px auto 0;padding:0 14px"></div>
 <main id="v"></main>
 <div id="ov" data-a="menu"></div><aside id="dr"></aside>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -89,7 +90,7 @@ async function boot(){
   const bd=await sb.rpc("bind_device",{p_device:DID});if(bd.error){me=null;toast(bd.error.message);await sb.auth.signOut();return render()}
   me=p;
   const r=await sb.from("role_permissions").select("permission").eq("role",p.role);
-  perms=(r.data||[]).map(x=>x.permission);await refreshUnread();listen();if(tab=="att"&&can("home"))tab="home";
+  perms=(r.data||[]).map(x=>x.permission);await refreshUnread();listen();pushSync();if(tab=="att"&&can("home"))tab="home";
   await loadRef();render()
 }
 async function loadRef(){
@@ -99,11 +100,11 @@ async function loadRef(){
 async function render(){
   $("lo").style.display=me?"block":"none";$("mb").style.display=me?"block":"none";$("mb").textContent=unread?"☰ ("+unread+")":"☰";
   $("who").textContent=me?me.full_name+" - "+ROLES[me.role]:"";
-  if(!me){$("bkbar").style.display="none";$("v").innerHTML=vLogin();$("dr").innerHTML="";document.body.classList.remove("mo");return}
+  if(!me){$("bkbar").style.display="none";$("pushbar").style.display="none";$("v").innerHTML=vLogin();$("dr").innerHTML="";document.body.classList.remove("mo");return}
   const tabs=TABS.filter(t=>t[0]=="att"||t[0]=="nt"||t[0]=="me"||t[0]=="pay"||(t[0]=="home"?can("home"):can(t[2]))||(t[0]=="ord"&&me.role=="courier"));
   if(!tabs.some(t=>t[0]==tab))tab="att";
   $("dr").innerHTML='<div class="dh"><b>'+esc(me.full_name)+"</b><small>"+ROLES[me.role]+"</small></div>"+tabs.map(t=>'<button data-t="'+t[0]+'" class="'+(t[0]==tab?"on":"")+'">'+(t[0]=="pay"&&!can("payroll")?"مستحقاتي":t[1])+(t[0]=="nt"&&unread?" ("+unread+")":"")+"</button>").join("")+(DI?'<button class="sec" data-a="install" style="margin-top:12px">تثبيت التطبيق على الجهاز</button>':"");
-  $("v").innerHTML=await {rem:vRem,me:vMe,bk:vBk,aed:vAed,setup:vSetup,pay:vPay,req:vReq,perm:vPerm,map:vMap,home:vHome,att:vAtt,ord:vOrd,nt:vNt,rep:vRep,emp:vEmp,br:vBr,sh:vSh}[tab]();if(tab=="map")initMap();else killMap();if(tab=="att"&&$("geo")&&(!GEO||Date.now()-GEO.ts>45000))refreshGeo();navTrack()
+  $("v").innerHTML=await {rem:vRem,me:vMe,bk:vBk,aed:vAed,setup:vSetup,pay:vPay,req:vReq,perm:vPerm,map:vMap,home:vHome,att:vAtt,ord:vOrd,nt:vNt,rep:vRep,emp:vEmp,br:vBr,sh:vSh}[tab]();if(tab=="map")initMap();else killMap();if(tab=="att"&&$("geo")&&(!GEO||Date.now()-GEO.ts>45000))refreshGeo();navTrack();updPushBar()
 }
 function vLogin(){return'<div style="text-align:center;margin:6px 0 14px"><img alt="Darahem Pharmacy" src="'+LOGO+'" style="width:190px;height:190px;border-radius:24px"></div><div class="card"><h2>تسجيل الدخول</h2><label>اسم المستخدم أو الإيميل</label><input id="lu" autocapitalize="off" autocomplete="username"><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><button data-a="login" style="width:100%;margin-top:12px">دخول</button></div>'}
 
@@ -168,6 +169,35 @@ function punch(t){
   navigator.geolocation.getCurrentPosition(p=>send(p.coords.latitude,p.coords.longitude,p.coords.accuracy),()=>{$("loc").textContent="";if(me.role=="gm")send(0,0,null);else toast("تعذر تحديد موقعك. فعّل الموقع وأعطِ التطبيق الإذن")},{enableHighAccuracy:true,timeout:15000,maximumAge:0})
 }
 
+const VAPID_PUBLIC="BGU777vManPknmiHLcff9NONeEpcLxTfyHms4OlUOZ1UmYBSGgSD3lZa43AyzoY9q3y477OGfDFs2diUTH02wUM";
+const wa=(ph,t)=>{let d=String(ph||"").replace(/\D/g,"");if(d.indexOf("00")==0)d=d.slice(2);else if(d.charAt(0)=="0")d="20"+d.slice(1);return"https://wa.me/"+d+(t?"?text="+encodeURIComponent(t):"")};
+const u8=b=>{const s=(b+"=".repeat((4-b.length%4)%4)).replace(/-/g,"+").replace(/_/g,"/"),r=atob(s),a=new Uint8Array(r.length);for(let i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a};
+async function pushState(){
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))return"unsupported";
+  if(Notification.permission=="denied")return"denied";
+  try{const reg=await navigator.serviceWorker.getRegistration();if(!reg)return"off";const sub=await reg.pushManager.getSubscription();return sub&&Notification.permission=="granted"?"on":"off"}catch(e){return"off"}
+}
+async function pushSave(sub){const j=sub.toJSON();return sb.rpc("save_push",{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth})}
+async function pushOn(){
+  try{
+    if(!("serviceWorker" in navigator)||!("PushManager" in window))return toast("هذا المتصفح لا يدعم الإشعارات");
+    const perm=await Notification.requestPermission();if(perm!="granted")return toast("لازم تسمح بالإشعارات لهذا الموقع");
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID_PUBLIC)});
+    const {error}=await pushSave(sub);toast(error?error.message:"تم تفعيل الإشعارات على هذا الجهاز")
+  }catch(e){toast("تعذر تفعيل الإشعارات: "+e.message)}
+}
+async function pushSync(){try{if(await pushState()=="on"){const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub)await pushSave(sub)}}catch(e){}}
+async function pushOff(){try{const reg=await navigator.serviceWorker.getRegistration(),sub=reg&&await reg.pushManager.getSubscription();if(sub){await sb.rpc("drop_push",{p_endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}}
+async function updPushBar(){
+  const b=$("pushbar");if(!b)return;
+  if(!me){b.style.display="none";return}
+  const st=await pushState();
+  if(st=="on"||st=="unsupported"){b.style.display="none";return}
+  b.style.display="block";
+  b.innerHTML='<div class="card" style="margin:0;border-color:var(--or)"><b>فعّل الإشعارات</b><p class="msg" style="margin:4px 0 8px">'+(st=="denied"?"الإشعارات محظورة لهذا الموقع. فعّلها من إعدادات المتصفح للموقع ثم أعد فتح التطبيق.":"عشان توصلك الطلبات والتنبيهات حتى والتطبيق مقفول.")+"</p>"+(st=="denied"?"":'<button data-a="pushon">تفعيل الإشعارات</button>')+"</div>"
+}
 let XL={o:[],q:[]};
 function xlsOut(rows,name){if(!rows.length)return toast("لا توجد بيانات للتصدير");const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),"data");XLSX.writeFile(wb,name+"-"+new Date().toISOString().slice(0,10)+".xlsx")}
 async function vRem(){
@@ -191,7 +221,7 @@ function navTrack(){
 function goBack(){if(!NAV.stack.length)return;NAV.cur=NAV.stack.pop();restoreSnap(NAV.cur);NAV.skip=true;render()}
 window.addEventListener("popstate",()=>{if(me)goBack()});
 async function vMe(){
-  return'<div class="card"><h2>حسابي</h2><p class="msg">'+esc(me.full_name)+" | "+ROLES[me.role]+" | "+esc(bn(me.branch_id))+'</p></div><div class="card"><h2>تغيير كلمة السر</h2><label>كلمة السر الجديدة</label><input id="mp1" type="password" autocomplete="new-password"><label>تأكيد كلمة السر</label><input id="mp2" type="password" autocomplete="new-password"><button data-a="mpw" style="width:100%;margin-top:10px">حفظ كلمة السر</button><p class="msg">6 أحرف على الأقل. لو نسيتها اطلب من المدير العام يعيّنها لك.</p></div><button class="sec" data-a="logout" style="width:100%">تسجيل الخروج</button>'
+  return'<div class="card"><h2>حسابي</h2><p class="msg">'+esc(me.full_name)+" | "+ROLES[me.role]+" | "+esc(bn(me.branch_id))+"<br>اسم المستخدم: <b>"+esc(me.username||"-")+'</b></p></div><div class="card"><h2>الإشعارات على هذا الجهاز</h2><p class="msg">فعّلها ليصلك التنبيه حتى والتطبيق مقفول، وجرّب إشعاراً تجريبياً.</p><div class="row"><button data-a="pushon">تفعيل الإشعارات</button><button class="sec" data-a="pushtest">إشعار تجريبي</button></div></div><div class="card"><h2>تغيير كلمة السر</h2><label>كلمة السر الجديدة</label><input id="mp1" type="password" autocomplete="new-password"><label>تأكيد كلمة السر</label><input id="mp2" type="password" autocomplete="new-password"><button data-a="mpw" style="width:100%;margin-top:10px">حفظ كلمة السر</button><p class="msg">6 أحرف على الأقل. لو نسيتها اطلب من المدير العام يعيّنها لك.</p></div><button class="sec" data-a="logout" style="width:100%">تسجيل الخروج</button>'
 }
 const BT=[["branches","id"],["shifts","id"],["profiles","id"],["role_permissions","role"],["pay_settings","user_id"],["pay_adjustments","id"],["pay_paid","user_id"],["orders","id"],["order_events","id"],["remittances","id"],["attendance","id"],["customer_requests","id"],["customer_request_items","id"],["customer_request_events","id"]];
 async function fetchAll(t,o){const out=[];for(let i=0;;i+=1000){const {data,error}=await sb.from(t).select("*").order(o).range(i,i+999);if(error)throw new Error(t+": "+error.message);out.push(...data);if(data.length<1000)break}return out}
@@ -228,8 +258,9 @@ function empForm(){
 }
 function empDetail(p){
   const sel=(f,html)=>'<select data-id="'+p.id+'" data-f="'+f+'">'+html+"</select>",gm=me.role=="gm";
-  let h='<div class="card"><h2>'+esc(p.full_name)+' <span class="tag"'+(p.active?"":' style="background:var(--rd);color:#fff"')+">"+(p.active?"نشط":"معطل")+"</span></h2><small class=\"msg\">"+ROLES[p.role]+" | "+esc(bn(p.branch_id))+(p.phone?' | <a href="tel:'+esc(p.phone)+'" style="color:var(--ac)">'+esc(p.phone)+"</a>":"")+"</small></div>";
-  h+='<div class="card"><h2>البيانات</h2><label>الاسم</label><input id="en2" value="'+esc(p.full_name)+'"><label>رقم الموبايل</label><input id="eph2" inputmode="tel" value="'+esc(p.phone||"")+'"><button class="sec" data-a="esave" data-id="'+p.id+'" style="margin-top:8px">حفظ الاسم والموبايل</button><label>الدور</label>'+sel("role",roleOpt(p.role))+'<div class="row"><div><label>الفرع</label>'+sel("branch_id",opt(C.b,p.branch_id,"بدون فرع"))+"</div><div><label>الوردية</label>"+sel("shift_id",opt(C.s,p.shift_id,"بدون وردية"))+"</div></div><label>حالة الحساب</label>"+sel("active",'<option value="true"'+(p.active?" selected":"")+'>مفعل</option><option value="false"'+(p.active?"":" selected")+">معطل</option>")+(p.role!="gm"?"<label>الدوام الميداني</label>"+sel("field_ok",'<option value="true"'+(p.field_ok?" selected":"")+'>مسموح (يسجل من أي مكان)</option><option value="false"'+(p.field_ok?"":" selected")+">غير مسموح</option>"):"")+"</div>";
+  let h='<div class="card"><h2>'+esc(p.full_name)+' <span class="tag"'+(p.active?"":' style="background:var(--rd);color:#fff"')+">"+(p.active?"نشط":"معطل")+"</span></h2><small class=\"msg\">"+"اسم المستخدم: <b>"+esc(p.username||"-")+"</b><br>"+ROLES[p.role]+" | "+esc(bn(p.branch_id))+(p.phone?' | <a href="tel:'+esc(p.phone)+'" style="color:var(--ac)">'+esc(p.phone)+'</a> <a style="color:var(--ac)" target="_blank" rel="noopener" href="'+wa(p.phone)+'">واتساب</a>':"")+"</small></div>";
+  if(p.role!="gm")h+='<div class="card"><h2>الدوام الميداني</h2><p class="msg">'+(p.field_ok?"مفعّل: يسجل الحضور والانصراف من أي مكان، ويُعلَّم للمراجعة.":"غير مفعّل: يسجل داخل نطاق فرعه فقط.")+'</p><button '+(p.field_ok?'class="del" style="border:1px solid var(--rd)" ':"")+'data-a="fieldtog" data-id="'+p.id+'" data-v="'+(p.field_ok?0:1)+'">'+(p.field_ok?"إيقاف الدوام الميداني":"تفعيل الدوام الميداني")+'</button></div>';
+  h+='<div class="card"><h2>البيانات</h2><label>الاسم</label><input id="en2" value="'+esc(p.full_name)+'"><label>رقم الموبايل</label><input id="eph2" inputmode="tel" value="'+esc(p.phone||"")+'"><button class="sec" data-a="esave" data-id="'+p.id+'" style="margin-top:8px">حفظ الاسم والموبايل</button><label>الدور</label>'+sel("role",roleOpt(p.role))+'<div class="row"><div><label>الفرع</label>'+sel("branch_id",opt(C.b,p.branch_id,"بدون فرع"))+"</div><div><label>الوردية</label>"+sel("shift_id",opt(C.s,p.shift_id,"بدون وردية"))+"</div></div><label>حالة الحساب</label>"+sel("active",'<option value="true"'+(p.active?" selected":"")+'>مفعل</option><option value="false"'+(p.active?"":" selected")+">معطل</option>")+"</div>";
   if(p.role!="gm")h+='<div class="card"><h2>الجهاز</h2><p class="msg">'+(p.device_id?"الحساب مرتبط بجهاز":"لم يُربط جهاز بعد")+"</p>"+(p.device_id?'<button class="sec" data-a="rdev" data-id="'+p.id+'">فك ارتباط الجهاز</button>':"")+"</div>";
   if(gm)h+='<div class="card"><h2>تغيير كلمة السر</h2><label>كلمة السر الجديدة (6 أحرف على الأقل)</label><input id="np2" type="text" autocomplete="off"><button data-a="setpw" data-id="'+p.id+'" style="margin-top:8px;width:100%">تعيين كلمة السر</button></div>';
   if(p.id!=me.id&&p.role!="gm")h+='<div class="card"><h2>حذف الموظف</h2><p class="msg">لو للموظف سجلات حضور أو طلبات، عطّل حسابه بدلاً من الحذف.</p><button class="del" data-a="empdel" data-id="'+p.id+'" style="width:100%;border:1px solid var(--rd)">حذف الموظف</button></div>';
@@ -394,7 +425,7 @@ function exportPay(){
 }
 let RQ={f:"all",q:"",id:null,form:null,items:[]};
 const RS={in_progress:"جاري الطلب",ordered:"تم الطلب",arrived:"تم الوصول للفرع",delivered:"تم التسليم",unavailable:"أصناف غير متوفرة حالياً"};
-const PL={home:"الشاشة الرئيسية (لوحة التحكم)",attendance:"تسجيل الحضور",reports:"التقارير",employees:"الموظفون",branches:"الفروع",shifts:"الورديات",map:"الخريطة",orders:"عرض طلبات التوصيل",orders_add:"إضافة طلبات توصيل",orders_edit:"تعديل بيانات الطلب",orders_assign:"إسناد / إعادة إسناد الطلب",orders_status:"تغيير حالة الطلب والإلغاء والأرشفة",orders_delete:"حذف الطلب",orders_work:"تنفيذ خطوات الطلب (قبول، استلام، في الطريق، تسليم)",requests:"طلبات العملاء",remit:"التوريد (استلام نقدية المناديب)",payroll:"المستحقات والرواتب",field_attendance:"الدوام الميداني (التسجيل خارج نطاق الفرع)",attendance_edit:"تعديل الحضور يدوياً"};
+const PL={home:"الشاشة الرئيسية (لوحة التحكم)",attendance:"تسجيل الحضور",reports:"التقارير",employees:"الموظفون",branches:"الفروع",shifts:"الورديات",map:"الخريطة",orders:"عرض طلبات التوصيل",orders_add:"إضافة طلبات توصيل",orders_edit:"تعديل بيانات الطلب",orders_assign:"إسناد / إعادة إسناد الطلب",orders_status:"تغيير حالة الطلب يدوياً والإلغاء",orders_archive:"أرشفة الطلبات",orders_delete:"حذف الطلب",orders_work:"تنفيذ خطوات الطلب (قبول، استلام، في الطريق، تسليم)",requests:"طلبات العملاء",remit:"التوريد (استلام نقدية المناديب)",payroll:"المستحقات والرواتب",field_attendance:"الدوام الميداني (التسجيل خارج نطاق الفرع)",attendance_edit:"تعديل الحضور يدوياً"};
 function syncItems(){const iq=document.querySelectorAll(".iq");RQ.items=[...document.querySelectorAll(".in")].map((el,i)=>({n:el.value.trim(),q:parseFloat(iq[i].value)||1,u:(RQ.items[i]||{}).u||false}))}
 async function vPerm(){
   const {data}=await sb.from("role_permissions").select("*");
@@ -422,10 +453,10 @@ async function reqDetail(r,its){
   const ev=await sb.from("customer_request_events").select("*").eq("request_id",r.id).order("id");
   const row=(k,v)=>'<div class="it" style="display:flex;justify-content:space-between;gap:10px"><small>'+k+"</small><span>"+v+"</span></div>";
   let h='<button class="sec" data-a="rback" style="margin-bottom:10px">رجوع للطلبات</button>';
-  h+='<div class="card"><h2>#'+r.id+" "+esc(r.customer_name)+' <span class="tag">'+RS[r.status]+"</span>"+(r.archived?' <span class="tag">مؤرشف</span>':"")+"</h2>"+row("الموبايل",'<a href="tel:'+esc(r.phone)+'" style="color:var(--ac)">'+esc(r.phone)+"</a>")+row("الفرع",esc(bn(r.branch_id)))+row("تاريخ الطلب",dt(r.created_at))+(r.notes?row("ملاحظات",esc(r.notes)):"")+"</div>";
+  h+='<div class="card"><h2>#'+r.id+" "+esc(r.customer_name)+' <span class="tag">'+RS[r.status]+"</span>"+(r.archived?' <span class="tag">مؤرشف</span>':"")+"</h2>"+row("الموبايل",'<a href="tel:'+esc(r.phone)+'" style="color:var(--ac)">'+esc(r.phone)+'</a> <a style="color:var(--ac)" target="_blank" rel="noopener" href="'+wa(r.phone)+'">واتساب</a>')+row("الفرع",esc(bn(r.branch_id)))+row("تاريخ الطلب",dt(r.created_at))+(r.notes?row("ملاحظات",esc(r.notes)):"")+"</div>";
   h+='<div class="card"><h2>الأصناف ('+its.length+")</h2>"+its.map(i=>'<label class="it" style="display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--tx);margin:0"><span>'+esc(i.item_name)+" × "+i.qty+'</span><span style="font-size:13px"><input type="checkbox" style="width:auto" data-u="'+i.id+'"'+(i.unavailable?" checked":"")+"> غير متوفر</span></label>").join("")+"</div>";
   h+='<div class="card"><h2>تحديث الحالة</h2><label>ملاحظة (اختياري)</label><input id="rnote"><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">'+Object.keys(RS).map(k=>'<button'+(k==r.status?"":' class="sec"')+' data-a="rst" data-s="'+k+'">'+RS[k]+"</button>").join("")+"</div></div>";
-  h+='<div class="card"><h2>سجل الطلب</h2>'+((ev.data||[]).map(e=>'<div class="it">'+(RS[e.status]||e.status)+(e.note?" - "+esc(e.note):"")+"<small> | "+dt(e.at)+"</small></div>").join("")||'<p class="msg">لا يوجد سجل.</p>')+"</div>";
+  h+='<div class="card"><h2>سجل الطلب</h2>'+((ev.data||[]).map(e=>'<div class="it">'+(RS[e.status]||e.status)+(e.note?" - "+esc(e.note):"")+"<small> | "+dt(e.at)+(e.by_name?" | "+esc(e.by_name):"")+"</small></div>").join("")||'<p class="msg">لا يوجد سجل.</p>')+"</div>";
   h+='<div class="card"><h2>الإجراءات</h2><button class="sec" data-a="redit" style="width:100%;margin-bottom:8px">تعديل الطلب</button><div class="row"><button class="sec" data-a="rarch" data-v="'+(r.archived?0:1)+'">'+(r.archived?"إرجاع من الأرشيف":"أرشفة")+"</button>"+(me.role=="gm"?'<button class="del" data-a="rrm" style="border:1px solid var(--rd)">حذف نهائي</button>':"")+"</div></div>";
   return h
 }
@@ -458,30 +489,31 @@ async function ordDetail(r,copts,n){
   const live=["new","assigned","accepted","picked_up","on_the_way","postponed"].indexOf(r.status)>-1;
   const row=(k,v)=>'<div class="it" style="display:flex;justify-content:space-between;gap:10px"><small>'+k+"</small><span>"+v+"</span></div>";
   let h='<button class="sec" data-a="oback" style="margin-bottom:10px">رجوع للطلبات</button>';
-  h+='<div class="card"><h2>#'+r.id+" "+esc(r.customer_name)+' <span class="tag">'+ST[r.status]+"</span>"+(r.archived?' <span class="tag">مؤرشف</span>':"")+"</h2>"+row("الموبايل",'<a href="tel:'+esc(r.phone)+'" style="color:var(--ac)">'+esc(r.phone)+"</a>")+row("العنوان",esc(r.address)+' <a style="color:var(--ac)" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(r.address)+'">خريطة</a>')+row("المنطقة",esc(r.area||"-"))+row("نوع الطلب",TY[r.order_type]||"-")+(r.notes?row("ملاحظات",esc(r.notes)):"")+"</div>";
+  h+='<div class="card"><h2>#'+r.id+" "+esc(r.customer_name)+' <span class="tag">'+ST[r.status]+"</span>"+(r.archived?' <span class="tag">مؤرشف</span>':"")+"</h2>"+row("الموبايل",'<a href="tel:'+esc(r.phone)+'" style="color:var(--ac)">'+esc(r.phone)+'</a> <a style="color:var(--ac)" target="_blank" rel="noopener" href="'+wa(r.phone)+'">واتساب</a>')+row("العنوان",esc(r.address)+' <a style="color:var(--ac)" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(r.address)+'">خريطة</a>')+row("المنطقة",esc(r.area||"-"))+row("نوع الطلب",TY[r.order_type]||"-")+(r.notes?row("ملاحظات",esc(r.notes)):"")+"</div>";
   h+='<div class="card"><h2>المبالغ</h2>'+row("قيمة الطلب",n2(r.amount))+row("رسوم التوصيل",n2(r.delivery_fee))+row("طريقة الدفع",PM[r.payment_method]||"-")+row("المطلوب تحصيله","<b>"+due(r)+"</b>")+"</div>";
   h+='<div class="card"><h2>المندوب</h2>'+row("الاسم",r.cr?esc(r.cr.full_name):"لم يُسند")+row("وقت الإسناد",dt(r.assigned_at))+row("آخر تحديث",dt(r.updated_at))+(r.postponed_until?row("مؤجل إلى",dt(r.postponed_until)):"")+(r.result_note?row("ملاحظة",esc(r.result_note)):"")+"</div>";
-  h+='<div class="card"><h2>سجل الطلب</h2>'+((ev.data||[]).map(e=>'<div class="it">'+(ST[e.status]||e.status)+(e.note?" - "+esc(e.note):"")+"<small> | "+dt(e.at)+"</small></div>").join("")||'<p class="msg">لا يوجد سجل.</p>')+"</div>";
+  h+='<div class="card"><h2>سجل الطلب</h2>'+((ev.data||[]).map(e=>'<div class="it">'+(ST[e.status]||e.status)+(e.note?" - "+esc(e.note):"")+"<small> | "+dt(e.at)+(e.by_name?" | "+esc(e.by_name):"")+"</small></div>").join("")||'<p class="msg">لا يوجد سجل.</p>')+"</div>";
   h+='<div class="card"><h2>الإجراءات</h2>'+(can("orders_edit")?'<button class="sec" data-a="oedit" style="width:100%;margin-bottom:8px">تعديل بيانات الطلب</button>':"");
   if(live&&can("orders_assign"))h+=n?'<div class="row"><select id="c'+r.id+'">'+copts+'</select><button data-a="assign" data-id="'+r.id+'">'+(r.courier_id?"إعادة إسناد":"إسناد")+"</button></div>":'<p class="msg">لا يوجد مندوب مسجل حضور حالياً للإسناد.</p>';
   if(can("orders_status")){
     h+='<label>ملاحظة (اختياري)</label><input id="osn"><label>تغيير الحالة</label><div style="display:flex;flex-wrap:wrap;gap:6px">'+["new","accepted","picked_up","on_the_way","delivered","refused","postponed"].map(k=>"<button"+(k==r.status?"":' class="sec"')+' data-a="ostat" data-id="'+r.id+'" data-s="'+k+'">'+ST[k]+"</button>").join("")+"</div>";
     if(r.status!="delivered"&&r.status!="cancelled")h+='<label>سبب الإلغاء (اختياري)</label><input id="cx'+r.id+'"><button class="del" data-a="ocancel" data-id="'+r.id+'" style="width:100%;margin-top:6px;border:1px solid var(--rd)">إلغاء الطلب</button>'
   }
-  h+='<div class="row" style="margin-top:10px">'+(can("orders_status")?'<button class="sec" data-a="oarch" data-id="'+r.id+'" data-v="'+(r.archived?0:1)+'">'+(r.archived?"إرجاع من الأرشيف":"أرشفة")+"</button>":"")+(can("orders_delete")?'<button class="del" data-a="odel" data-id="'+r.id+'" style="border:1px solid var(--rd)">حذف نهائي</button>':"")+"</div></div>";
+  h+='<div class="row" style="margin-top:10px">'+(can("orders_archive")?'<button class="sec" data-a="oarch" data-id="'+r.id+'" data-v="'+(r.archived?0:1)+'">'+(r.archived?"إرجاع من الأرشيف":"أرشفة")+"</button>":"")+(can("orders_delete")?'<button class="del" data-a="odel" data-id="'+r.id+'" style="border:1px solid var(--rd)">حذف نهائي</button>':"")+"</div></div>";
   return h
 }
 async function vOrdCour(){
   const {data}=await sb.from("orders").select("*").eq("courier_id",me.id).order("id",{ascending:false}).limit(40);
   const rows=data||[],OPEN=["assigned","accepted","picked_up","on_the_way"],act=rows.filter(r=>OPEN.indexOf(r.status)>-1),done=rows.filter(r=>OPEN.indexOf(r.status)<0).slice(0,10);
   const btn=(r,s,l,c)=>'<button'+(c?' class="'+c+'"':"")+' data-a="step" data-id="'+r.id+'" data-s="'+s+'" style="width:100%;margin-top:8px">'+l+"</button>";
+  const SI={assigned:0,accepted:1,picked_up:2,on_the_way:3,delivered:4},sp=r=>'<div style="display:flex;gap:4px;margin:8px 0">'+["قبول","استلام","في الطريق","تسليم"].map((x,i)=>'<span class="tag" style="flex:1;text-align:center;'+((SI[r.status]||0)>i?"":"background:var(--bg);color:var(--mu);")+'">'+((SI[r.status]||0)>i?"✔ ":"")+x+"</span>").join("")+"</div>";
   const card=r=>{
     let a="";
-    if(!can("orders_work"))a='<p class="msg">ليس لديك صلاحية تنفيذ الطلبات.</p>';else if(r.status=="assigned")a=btn(r,"accepted","قبول المهمة");
-    else if(r.status=="accepted")a=btn(r,"picked_up","تم استلام الطلب");
-    else if(r.status=="picked_up")a=btn(r,"on_the_way","في الطريق للعميل");
-    else a='<label>ملاحظة (إلزامية عند الرفض أو التأجيل)</label><input id="n'+r.id+'"><label>موعد التأجيل (اختياري)</label><input type="datetime-local" id="d'+r.id+'"><div class="big"><button data-a="step" data-id="'+r.id+'" data-s="delivered">تم التوصيل</button><button class="out" data-a="step" data-id="'+r.id+'" data-s="postponed">تأجيل</button></div>'+btn(r,"refused","العميل رفض الاستلام","sec");
-    return'<div class="card"><h2>#'+r.id+" "+esc(r.customer_name)+' <span class="tag">'+ST[r.status]+'</span></h2><p class="msg">الموبايل: <a href="tel:'+esc(r.phone)+'" style="color:var(--ac)">'+esc(r.phone)+"</a><br>"+esc(r.address)+' <a style="color:var(--ac)" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(r.address)+'">فتح الخريطة</a>'+(r.notes?"<br>"+esc(r.notes):"")+"<br>المطلوب تحصيله: "+due(r)+" ("+(PM[r.payment_method]||"-")+")</p>"+a+"</div>"
+    if(!can("orders_work"))a='<p class="msg">ليس لديك صلاحية تنفيذ الطلبات.</p>';else if(r.status=="assigned")a=btn(r,"accepted","قبول الطلب");
+    else if(r.status=="accepted")a=btn(r,"picked_up","استلام الطلب");
+    else if(r.status=="picked_up")a=btn(r,"on_the_way","في الطريق");
+    else a='<label>ملاحظة (إلزامية عند الرفض أو التأجيل)</label><input id="n'+r.id+'"><label>موعد التأجيل (اختياري)</label><input type="datetime-local" id="d'+r.id+'"><div class="big"><button data-a="step" data-id="'+r.id+'" data-s="delivered">تم التسليم</button><button class="out" data-a="step" data-id="'+r.id+'" data-s="postponed">تأجيل</button></div>'+btn(r,"refused","العميل رفض الاستلام","sec");
+    return'<div class="card"><h2>#'+r.id+" "+esc(r.customer_name)+' <span class="tag">'+ST[r.status]+'</span></h2>'+sp(r)+'<p class="msg">الموبايل: <a href="tel:'+esc(r.phone)+'" style="color:var(--ac)">'+esc(r.phone)+'</a> <a style="color:var(--ac)" target="_blank" rel="noopener" href="'+wa(r.phone,"أنا مندوب صيدليات دراهم بخصوص طلبك رقم "+r.id)+'">واتساب</a><br>'+esc(r.address)+' <a style="color:var(--ac)" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(r.address)+'">فتح الخريطة</a>'+(r.notes?"<br>"+esc(r.notes):"")+"<br>المطلوب تحصيله: "+due(r)+" ("+(PM[r.payment_method]||"-")+")</p>"+a+"</div>"
   };
   return(act.length?act.map(card).join(""):'<div class="card"><p class="msg">لا توجد مهام حالياً. سيصلك إشعار صوتي عند إسناد طلب.</p></div>')+(done.length?'<div class="card"><h2>آخر الطلبات المنتهية</h2>'+done.map(r=>'<div class="it">#'+r.id+" "+esc(r.customer_name)+' <span class="tag">'+ST[r.status]+"</span>"+(r.result_note?"<small><br>"+esc(r.result_note)+"</small>":"")+"</div>").join("")+"</div>":"")
 }
@@ -556,12 +588,15 @@ document.addEventListener("click",async ev=>{
   if(t.dataset.del){const [tb,id]=t.dataset.del.split(":");const {error}=await sb.from(tb).delete().eq("id",id);if(error)return toast(error.message.indexOf("foreign")>-1?"لا يمكن الحذف لأنه مستخدم عند موظفين":error.message);await loadRef();return render()}
   const a=t.dataset.a;
   if(a=="login"){let u=val("lu");if(u.indexOf("@")<0)u=u.toLowerCase()+"@drahem.app";const {error}=await sb.auth.signInWithPassword({email:u,password:$("lp").value});if(error)toast("خطأ في الدخول: "+error.message);else boot().catch(x=>toast("خطأ: "+x.message))}
-  else if(a=="logout"){NAV={stack:[],cur:null,skip:false};if(ch){sb.removeChannel(ch);ch=null}unread=0;stopTrack();killMap();await sb.auth.signOut();me=null;render()}
+  else if(a=="logout"){await pushOff();NAV={stack:[],cur:null,skip:false};if(ch){sb.removeChannel(ch);ch=null}unread=0;stopTrack();killMap();await sb.auth.signOut();me=null;render()}
   else if(a=="in"||a=="out")punch(a);
   else if(a=="rep")runRep();
   else if(a=="xls")exportXls();
   else if(a=="prt")window.print();
   else if(a=="beep")beep();
+  else if(a=="pushon"){await pushOn();updPushBar()}
+  else if(a=="pushtest"){const {error}=await sb.rpc("send_test_notification");toast(error?error.message:"تم إرسال إشعار تجريبي، انتظر ثوانٍ")}
+  else if(a=="fieldtog"){const {error}=await sb.from("profiles").update({field_ok:t.dataset.v=="1"}).eq("id",t.dataset.id);toast(error?error.message:(t.dataset.v=="1"?"تم تفعيل الدوام الميداني":"تم إيقاف الدوام الميداني"));render()}
   else if(a=="oxls")xlsOut(XL.o,"orders");
   else if(a=="rxls")xlsOut(XL.q,"customer-requests");
   else if(a=="ostat"){const n=$("osn"),{error}=await sb.rpc("set_order_status",{p_order:+t.dataset.id,p_status:t.dataset.s,p_note:n&&n.value.trim()?n.value.trim():null});toast(error?error.message:"تم تغيير الحالة");render()}
@@ -651,7 +686,7 @@ document.addEventListener("click",async ev=>{
     const tmp=supabase.createClient(URL_,KEY,{auth:{persistSession:false,autoRefreshToken:false,storageKey:"tmp-signup"}});
     const {data,error}=await tmp.auth.signUp({email:un.indexOf("@")>-1?un:un+"@drahem.app",password:pw,options:{data:{full_name:nm}}});
     if(error||!data.user)return toast(error?error.message:"تعذر إنشاء الحساب");
-    const e2=await sb.from("profiles").update({role:$("er").value,branch_id:+$("eb").value||null,shift_id:+$("es").value||null,active:true,field_ok:$("efo").value=="true",phone:val("eph")||null}).eq("id",data.user.id);
+    const e2=await sb.from("profiles").update({role:$("er").value,branch_id:+$("eb").value||null,shift_id:+$("es").value||null,active:true,field_ok:$("efo").value=="true",phone:val("eph")||null,username:un}).eq("id",data.user.id);
     if(e2.error)return toast(e2.error.message);
     EV.form=false;toast("تمت إضافة الموظف");render()
   }
