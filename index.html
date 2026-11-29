@@ -335,7 +335,7 @@ async function vNt(){
   if(unread){await sb.from("notifications").update({read:true}).eq("user_id",me.id).eq("read",false);unread=0;UC={};const b=$("dr").querySelector('[data-t="nt"]');if(b)b.textContent="الإشعارات"}
   return'<div class="card"><h2>الإشعارات</h2><button class="sec" data-a="beep">اختبار الصوت</button><p class="msg">الصوت يشتغل والتطبيق مفتوح، بعد أول لمسة للشاشة.</p></div><div class="card">'+(rows.length?rows.map(r=>'<div class="it"'+(r.read?"":' style="border-right:3px solid var(--ac);padding-right:8px"')+"><b>"+esc(r.title)+"</b><small> | "+hm(r.created_at)+"</small><br>"+esc(r.body)+"</div>").join(""):'<p class="msg">لا توجد إشعارات.</p>')+"</div>"
 }
-async function vOrd(){return can("orders")?vOrdMgr():vOrdCour()}
+async function vOrd(){return(me.role=="courier"||!can("orders"))?vOrdCour():vOrdMgr()}
 let MP=null,MM={},MC=null,MT=null,MD=[],WID=null,WL=null,LS=0,LP=null;
 const dist=(a,b,c,d)=>{const R=6371000,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
 async function wl(){try{if("wakeLock" in navigator&&!WL){WL=await navigator.wakeLock.request("screen");WL.addEventListener("release",()=>{WL=null})}}catch(e){}}
@@ -518,17 +518,17 @@ async function ordDetail(r,copts,n){
 async function vOrdCour(){
   const {data}=await sb.from("orders").select("*").eq("courier_id",me.id).order("id",{ascending:false}).limit(40);
   const rows=data||[],OPEN=["assigned","accepted","picked_up","on_the_way"],act=rows.filter(r=>OPEN.indexOf(r.status)>-1),done=rows.filter(r=>OPEN.indexOf(r.status)<0).slice(0,10);
-  const btn=(r,s,l,c)=>'<button'+(c?' class="'+c+'"':"")+' data-a="step" data-id="'+r.id+'" data-s="'+s+'" style="width:100%;margin-top:8px">'+l+"</button>";
+  const btn=(r,s,l,c)=>'<button'+(c?' class="'+c+'"':"")+' data-a="step" data-id="'+r.id+'" data-s="'+s+'" style="width:100%;margin-top:8px;padding:14px;font-size:16px">'+l+"</button>";
   const SI={assigned:0,accepted:1,picked_up:2,on_the_way:3,delivered:4},sp=r=>'<div style="display:flex;gap:4px;margin:8px 0">'+["قبول","استلام","في الطريق","تسليم"].map((x,i)=>'<span class="tag" style="flex:1;text-align:center;'+((SI[r.status]||0)>i?"":"background:var(--bg);color:var(--mu);")+'">'+((SI[r.status]||0)>i?"✔ ":"")+x+"</span>").join("")+"</div>";
   const card=r=>{
     let a="";
     if(!can("orders_work")&&me.role!="courier")a='<p class="msg">ليس لديك صلاحية تنفيذ الطلبات.</p>';else if(r.status=="assigned")a=btn(r,"accepted","قبول الطلب");
     else if(r.status=="accepted")a=btn(r,"picked_up","استلام الطلب");
     else if(r.status=="picked_up")a=btn(r,"on_the_way","في الطريق");
-    else a='<label>ملاحظة (إلزامية عند الرفض أو التأجيل)</label><input id="n'+r.id+'"><label>موعد التأجيل (اختياري)</label><input type="datetime-local" id="d'+r.id+'"><div class="big"><button data-a="step" data-id="'+r.id+'" data-s="delivered">تم التسليم</button><button class="out" data-a="step" data-id="'+r.id+'" data-s="postponed">تأجيل</button></div>'+btn(r,"refused","العميل رفض الاستلام","sec");
+    else a='<label>ملاحظة (إلزامية عند الرفض أو التأجيل)</label><input id="n'+r.id+'"><label>موعد التأجيل (اختياري)</label><input type="datetime-local" id="d'+r.id+'"><div class="big"><button data-a="step" data-id="'+r.id+'" data-s="delivered">تم التسليم</button><button class="out" data-a="step" data-id="'+r.id+'" data-s="postponed">تأجيل</button></div>'+btn(r,"refused","إلغاء: العميل رفض الاستلام","sec");
     return'<div class="card"><h2>#'+r.id+" "+esc(r.customer_name)+' <span class="tag">'+ST[r.status]+'</span></h2>'+sp(r)+'<p class="msg">الموبايل: <a href="tel:'+esc(r.phone)+'" style="color:var(--ac)">'+esc(r.phone)+'</a> <a style="color:var(--ac)" target="_blank" rel="noopener" href="'+wa(r.phone,"أنا مندوب صيدليات دراهم بخصوص طلبك رقم "+r.id)+'">واتساب</a><br>'+esc(r.address)+' <a style="color:var(--ac)" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(r.address)+'">فتح الخريطة</a>'+(r.notes?"<br>"+esc(r.notes):"")+"<br>المطلوب تحصيله: "+due(r)+" ("+(PM[r.payment_method]||"-")+")</p>"+a+"</div>"
   };
-  return(act.length?act.map(card).join(""):'<div class="card"><p class="msg">لا توجد مهام حالياً. سيصلك إشعار صوتي عند إسناد طلب.</p></div>')+(done.length?'<div class="card"><h2>آخر الطلبات المنتهية</h2>'+done.map(r=>'<div class="it">#'+r.id+" "+esc(r.customer_name)+' <span class="tag">'+ST[r.status]+"</span>"+(r.result_note?"<small><br>"+esc(r.result_note)+"</small>":"")+"</div>").join("")+"</div>":"")
+  return'<div class="card"><b>مهامك الحالية: '+act.length+"</b>"+(act.filter(r=>r.status=="assigned").length?' | <span class="late">'+act.filter(r=>r.status=="assigned").length+" بانتظار القبول</span>":"")+"</div>"+(act.length?act.map(card).join(""):'<div class="card"><p class="msg">لا توجد مهام حالياً. سيصلك إشعار صوتي عند إسناد طلب.</p></div>')+(done.length?'<div class="card"><h2>آخر الطلبات المنتهية</h2>'+done.map(r=>'<div class="it">#'+r.id+" "+esc(r.customer_name)+' <span class="tag">'+ST[r.status]+"</span>"+(r.result_note?"<small><br>"+esc(r.result_note)+"</small>":"")+"</div>").join("")+"</div>":"")
 }
 let R={type:"att",from:"",to:"",b:"",e:"",out:null};
 const RT={att:"الحضور والانصراف",hrs:"ساعات العمل والتأخير",ot:"الأوفر تايم",perf:"أداء المناديب",ord:"الطلبات",comm:"عمولات المناديب",coll:"التحصيل والتوريد",req:"طلبات العملاء",cmp:"مقارنة الفروع"};
