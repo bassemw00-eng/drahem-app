@@ -101,10 +101,10 @@ async function render(){
   $("lo").style.display=me?"block":"none";$("mb").style.display=me?"block":"none";$("mb").textContent=unread?"☰ ("+unread+")":"☰";
   $("who").textContent=me?me.full_name+" - "+ROLES[me.role]:"";
   if(!me){$("bkbar").style.display="none";$("pushbar").style.display="none";$("v").innerHTML=vLogin();$("dr").innerHTML="";document.body.classList.remove("mo");return}
-  const tabs=TABS.filter(t=>t[0]=="att"||t[0]=="nt"||t[0]=="me"||t[0]=="pay"||(t[0]=="home"?can("home"):can(t[2]))||(t[0]=="ord"&&me.role=="courier"));
+  const tabs=TABS.filter(t=>t[0]=="att"||t[0]=="nt"||t[0]=="me"||(t[0]=="pay"&&can("my_pay"))||(t[0]=="home"?can("home"):can(t[2]))||(t[0]=="ord"&&me.role=="courier"));
   if(!tabs.some(t=>t[0]==tab))tab="att";
-  $("dr").innerHTML='<div class="dh"><b>'+esc(me.full_name)+"</b><small>"+ROLES[me.role]+"</small></div>"+tabs.map(t=>'<button data-t="'+t[0]+'" class="'+(t[0]==tab?"on":"")+'">'+(t[0]=="pay"&&!can("payroll")?"مستحقاتي":t[1])+(t[0]=="nt"&&unread?" ("+unread+")":"")+"</button>").join("")+(DI?'<button class="sec" data-a="install" style="margin-top:12px">تثبيت التطبيق على الجهاز</button>':"");
-  $("v").innerHTML=await {rem:vRem,me:vMe,bk:vBk,aed:vAed,setup:vSetup,pay:vPay,req:vReq,perm:vPerm,map:vMap,home:vHome,att:vAtt,ord:vOrd,nt:vNt,rep:vRep,emp:vEmp,br:vBr,sh:vSh}[tab]();if(tab=="map")initMap();else killMap();if(tab=="att"&&$("geo")&&(!GEO||Date.now()-GEO.ts>45000))refreshGeo();navTrack();updPushBar()
+  $("dr").innerHTML='<div class="dh"><b>'+esc(me.full_name)+"</b><small>"+ROLES[me.role]+"</small></div>"+tabs.map(t=>'<button data-t="'+t[0]+'" class="'+(t[0]==tab?"on":"")+'">'+(t[0]=="pay"&&!can("payroll")?"مستحقاتي":t[1])+(t[0]=="nt"&&unread?" ("+unread+")":"")+(TK[t[0]]?bdg(TK[t[0]]):"")+"</button>").join("")+(DI?'<button class="sec" data-a="install" style="margin-top:12px">تثبيت التطبيق على الجهاز</button>':"");
+  $("v").innerHTML=await {rem:vRem,me:vMe,bk:vBk,aed:vAed,setup:vSetup,pay:vPay,req:vReq,perm:vPerm,map:vMap,home:vHome,att:vAtt,ord:vOrd,nt:vNt,rep:vRep,emp:vEmp,br:vBr,sh:vSh}[tab]();if(tab=="map")initMap();else killMap();if(tab=="att"&&$("geo")&&(!GEO||Date.now()-GEO.ts>45000))refreshGeo();navTrack();updPushBar();markKind()
 }
 function vLogin(){return'<div style="text-align:center;margin:6px 0 14px"><img alt="Darahem Pharmacy" src="'+LOGO+'" style="width:190px;height:190px;border-radius:24px"></div><div class="card"><h2>تسجيل الدخول</h2><label>اسم المستخدم أو الإيميل</label><input id="lu" autocapitalize="off" autocomplete="username"><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><button data-a="login" style="width:100%;margin-top:12px">دخول</button></div>'}
 
@@ -175,7 +175,7 @@ const u8=b=>{const s=(b+"=".repeat((4-b.length%4)%4)).replace(/-/g,"+").replace(
 async function pushState(){
   if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))return"unsupported";
   if(Notification.permission=="denied")return"denied";
-  try{const reg=await navigator.serviceWorker.getRegistration();if(!reg)return"off";const sub=await reg.pushManager.getSubscription();return sub&&Notification.permission=="granted"?"on":"off"}catch(e){return"off"}
+  try{const reg=await Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(()=>r(null),2500))]);if(!reg)return"off";const sub=await reg.pushManager.getSubscription();return sub&&Notification.permission=="granted"?"on":"off"}catch(e){return"off"}
 }
 async function pushSave(sub){const j=sub.toJSON();return sb.rpc("save_push",{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth})}
 async function pushOn(){
@@ -188,18 +188,22 @@ async function pushOn(){
     const {error}=await pushSave(sub);toast(error?error.message:"تم تفعيل الإشعارات على هذا الجهاز")
   }catch(e){toast("تعذر تفعيل الإشعارات: "+e.message)}
 }
-async function pushSync(){try{if(await pushState()=="on"){const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub)await pushSave(sub)}}catch(e){}}
+async function pushSync(){try{if(!("PushManager" in window)||Notification.permission!="granted")return;const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID_PUBLIC)});await pushSave(sub)}catch(e){}}
 async function pushOff(){try{const reg=await navigator.serviceWorker.getRegistration(),sub=reg&&await reg.pushManager.getSubscription();if(sub){await sb.rpc("drop_push",{p_endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}}
 async function updPushBar(){
   const b=$("pushbar");if(!b)return;
   if(!me){b.style.display="none";return}
   const st=await pushState();
-  if(st=="on"||st=="unsupported"){b.style.display="none";return}
+  let dm=0;try{dm=+localStorage.getItem("pushdm")||0}catch(e){}
+  if(st=="on"||st=="unsupported"||Date.now()-dm<864e5){b.style.display="none";return}
   b.style.display="block";
-  b.innerHTML='<div class="card" style="margin:0;border-color:var(--or)"><b>فعّل الإشعارات</b><p class="msg" style="margin:4px 0 8px">'+(st=="denied"?"الإشعارات محظورة لهذا الموقع. فعّلها من إعدادات المتصفح للموقع ثم أعد فتح التطبيق.":"عشان توصلك الطلبات والتنبيهات حتى والتطبيق مقفول.")+"</p>"+(st=="denied"?"":'<button data-a="pushon">تفعيل الإشعارات</button>')+"</div>"
+  b.innerHTML='<div class="card" style="margin:0;border-color:var(--or)"><b>فعّل الإشعارات</b><p class="msg" style="margin:4px 0 8px">'+(st=="denied"?"الإشعارات محظورة لهذا الموقع. فعّلها من إعدادات المتصفح للموقع ثم أعد فتح التطبيق.":"عشان توصلك الطلبات والتنبيهات حتى والتطبيق مقفول.")+'</p><div class="row">'+(st=="denied"?"":'<button data-a="pushon">تفعيل الإشعارات</button>')+'<button class="sec" data-a="pushlater">لاحقاً</button></div></div>'
 }
+const SEL={o:new Set(),q:new Set(),e:new Set()};
+const chk=(w,id)=>'<input type="checkbox" class="sel" data-w="'+w+'" data-i="'+id+'" style="width:22px;height:22px;flex:none;margin:0"'+(SEL[w].has(String(id))?" checked":"")+'>';
+function selBar(w,o){return'<div class="card" style="padding:10px"><label style="display:flex;align-items:center;gap:8px;color:var(--tx);margin:0"><input type="checkbox" class="selall" data-w="'+w+'" style="width:20px;height:20px;margin:0">تحديد الكل<span class="msg" id="selcnt_'+w+'" style="margin-right:auto">'+SEL[w].size+' محدد</span></label><div class="row" style="margin-top:8px">'+(o.del?'<button class="del" data-a="bdel" data-w="'+w+'" style="border:1px solid var(--rd)">حذف المحدد</button>':"")+(o.arch?'<button class="sec" data-a="barch" data-w="'+w+'">أرشفة المحدد</button>':"")+(o.dis?'<button class="sec" data-a="bdis" data-w="'+w+'">تعطيل المحدد</button>':"")+"</div></div>"}
 let XL={o:[],q:[]};
-function xlsOut(rows,name){if(!rows.length)return toast("لا توجد بيانات للتصدير");const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),"data");XLSX.writeFile(wb,name+"-"+new Date().toISOString().slice(0,10)+".xlsx")}
+function xlsOut(rows,name){if(!can("export"))return toast("ليس لديك صلاحية التصدير");if(!rows.length)return toast("لا توجد بيانات للتصدير");const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),"data");XLSX.writeFile(wb,name+"-"+new Date().toISOString().slice(0,10)+".xlsx")}
 async function vRem(){
   const [bal,rem]=await Promise.all([sb.rpc("courier_balances"),sb.from("remittances").select("*,cr:profiles!remittances_courier_id_fkey(full_name)").order("id",{ascending:false}).limit(40)]);
   if(bal.error)return'<div class="card"><p class="msg">'+esc(bal.error.message)+"</p></div>";
@@ -247,11 +251,11 @@ async function vSetup(){
 }
 
 async function vEmp(){
-  const {data}=await sb.from("profiles").select("*").order("full_name"),all=data||[];
+  const {data}=await sb.from("profiles").select("*").order("full_name"),all=data||[],cde=can("employees");
   if(EV.form)return empForm();
   if(EV.id){const p=all.find(x=>x.id==EV.id);if(p)return empDetail(p)}
   const list=all.filter(p=>(!EM.q||p.full_name.toLowerCase().indexOf(EM.q.toLowerCase())>-1)&&(!EM.r||p.role==EM.r));
-  return'<button data-a="enew" style="width:100%;margin-bottom:10px">+ موظف جديد</button><div class="card"><input id="eq" placeholder="بحث بالاسم" value="'+esc(EM.q)+'"><select id="er2" style="margin-top:6px"><option value="">كل الأدوار</option>'+Object.keys(ROLES).map(k=>'<option value="'+k+'"'+(k==EM.r?" selected":"")+">"+ROLES[k]+"</option>").join("")+'</select></div><div class="card"><h2>الموظفون ('+list.length+")</h2>"+list.map(p=>'<button class="sec" data-a="eopen" data-id="'+p.id+'" style="display:flex;justify-content:space-between;align-items:center;width:100%;margin-bottom:6px;text-align:right;padding:10px 12px"><span><b style="font-size:15px;color:var(--tx)">'+esc(p.full_name)+'</b><br><small style="color:var(--mu);font-weight:400">'+ROLES[p.role]+" | "+esc(bn(p.branch_id))+'</small></span><span class="tag"'+(p.active?"":' style="background:var(--rd);color:#fff"')+">"+(p.active?"نشط":"معطل")+"</span></button>").join("")+"</div>"
+  return'<button data-a="enew" style="width:100%;margin-bottom:10px">+ موظف جديد</button><div class="card"><input id="eq" placeholder="بحث بالاسم" value="'+esc(EM.q)+'"><select id="er2" style="margin-top:6px"><option value="">كل الأدوار</option>'+Object.keys(ROLES).map(k=>'<option value="'+k+'"'+(k==EM.r?" selected":"")+">"+ROLES[k]+"</option>").join("")+'</select></div><div class="card"><h2>الموظفون ('+list.length+")</h2>"+(cde&&list.length?selBar("e",{del:true,dis:true}):"")+list.map(p=>'<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">'+(cde&&p.id!=me.id&&p.role!="gm"?chk("e",p.id):"")+'<button class="sec" data-a="eopen" data-id="'+p.id+'" style="display:flex;justify-content:space-between;align-items:center;flex:1;text-align:right;padding:10px 12px"><span><b style="font-size:15px;color:var(--tx)">'+esc(p.full_name)+'</b><br><small style="color:var(--mu);font-weight:400">'+ROLES[p.role]+" | "+esc(bn(p.branch_id))+'</small></span><span class="tag"'+(p.active?"":' style="background:var(--rd);color:#fff"')+">"+(p.active?"نشط":"معطل")+"</span></button></div>").join("")+"</div>"
 }
 function empForm(){
   return'<div class="card"><h2>موظف جديد</h2><label>الاسم</label><input id="ef"><label>اسم المستخدم (إنجليزي بدون مسافات)</label><input id="en" autocapitalize="off"><label>كلمة السر (6 أحرف على الأقل)</label><input id="ep" type="text" autocomplete="off"><label>رقم الموبايل</label><input id="eph" inputmode="tel"><label>الدور</label><select id="er">'+roleOpt("assistant")+'</select><div class="row"><div><label>الفرع</label><select id="eb">'+opt(C.b,"","بدون")+'</select></div><div><label>الوردية</label><select id="es">'+opt(C.s,"","بدون")+'</select></div></div><label>الدوام الميداني</label><select id="efo"><option value="false">غير مسموح</option><option value="true">مسموح (يسجل من أي مكان)</option></select><button data-a="addemp" style="width:100%;margin-top:12px">إضافة وتفعيل</button></div>'
@@ -315,12 +319,20 @@ setInterval(()=>{const ae=document.activeElement;if(me&&tab=="home"&&!H.detail&&
 const ST={new:"جديد",assigned:"مسند",accepted:"مقبول",picked_up:"مستلم",on_the_way:"في الطريق",delivered:"تم التوصيل",refused:"رفض الاستلام",postponed:"مؤجل",cancelled:"ملغي"};
 document.addEventListener("click",()=>{try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}});
 function beep(){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();AC.resume();[0,.25,.5].forEach((d,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=i==1?1050:880;o.connect(g);g.connect(AC.destination);const t=AC.currentTime+d;g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.start(t);o.stop(t+.23)});if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}}
-async function refreshUnread(){const {count}=await sb.from("notifications").select("id",{count:"exact",head:true}).eq("user_id",me.id).eq("read",false);unread=count||0}
-function listen(){if(ch)return;ch=sb.channel("nt-"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:"user_id=eq."+me.id},p=>{beep();toast(p.new.title+(p.new.body?": "+p.new.body:""));unread++;if(!(tab=="ord"&&O.form)&&tab!="map"&&!(tab=="req"&&RQ.form))render()}).subscribe()}
+let UC={};
+const TK={ord:"order",req:"request",att:"attendance"},bdg=k=>UC[k]?' <span class="tag" style="background:var(--rd);color:#fff">'+UC[k]+"</span>":"";
+async function refreshUnread(){const {data}=await sb.from("notifications").select("kind").eq("user_id",me.id).eq("read",false).limit(500);UC={};(data||[]).forEach(r=>{const k=r.kind||"general";UC[k]=(UC[k]||0)+1});unread=(data||[]).length}
+async function markKind(){
+  const k=TK[tab];if(!k||!me||!UC[k])return;
+  UC[k]=0;const bt=$("dr")&&$("dr").querySelector('[data-t="'+tab+'"] .tag');if(bt)bt.remove();
+  await sb.from("notifications").update({read:true}).eq("user_id",me.id).eq("kind",k).eq("read",false);
+  await refreshUnread();const m=$("mb");if(m)m.textContent=unread?"☰ ("+unread+")":"☰"
+}
+function listen(){if(ch)return;ch=sb.channel("nt-"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:"user_id=eq."+me.id},p=>{beep();toast(p.new.title+(p.new.body?": "+p.new.body:""));UC[p.new.kind||"general"]=(UC[p.new.kind||"general"]||0)+1;unread++;if(!(tab=="ord"&&O.form)&&tab!="map"&&!(tab=="req"&&RQ.form))render()}).subscribe()}
 async function vNt(){
   const {data}=await sb.from("notifications").select("*").eq("user_id",me.id).order("id",{ascending:false}).limit(50);
   const rows=data||[];
-  if(unread){await sb.from("notifications").update({read:true}).eq("user_id",me.id).eq("read",false);unread=0;const b=$("dr").querySelector('[data-t="nt"]');if(b)b.textContent="الإشعارات"}
+  if(unread){await sb.from("notifications").update({read:true}).eq("user_id",me.id).eq("read",false);unread=0;UC={};const b=$("dr").querySelector('[data-t="nt"]');if(b)b.textContent="الإشعارات"}
   return'<div class="card"><h2>الإشعارات</h2><button class="sec" data-a="beep">اختبار الصوت</button><p class="msg">الصوت يشتغل والتطبيق مفتوح، بعد أول لمسة للشاشة.</p></div><div class="card">'+(rows.length?rows.map(r=>'<div class="it"'+(r.read?"":' style="border-right:3px solid var(--ac);padding-right:8px"')+"><b>"+esc(r.title)+"</b><small> | "+hm(r.created_at)+"</small><br>"+esc(r.body)+"</div>").join(""):'<p class="msg">لا توجد إشعارات.</p>')+"</div>"
 }
 async function vOrd(){return can("orders")?vOrdMgr():vOrdCour()}
@@ -406,7 +418,7 @@ async function vPay(){
   }
   if(PY.id){const r=PY.rows.find(x=>x.r_uid==PY.id);if(r)return h+'<button class="sec" data-a="pback" style="margin-bottom:10px">رجوع للقائمة</button>'+slip(r)+await payAdmin(r,d)}
   const tot=PY.rows.reduce((x,r)=>x+(+r.r_net),0),paid=PY.rows.filter(r=>r.r_paid_at).reduce((x,r)=>x+(+r.r_net),0);
-  h+='<div class="grid"><div class="kc"><span>إجمالي الصافي</span><b>'+n2(tot)+"</b><span>"+PY.rows.length+' موظف</span></div><div class="kc"><span>تم صرفه</span><b>'+n2(paid)+"</b><span>المتبقي "+n2(tot-paid)+'</span></div></div><button class="sec" data-a="pxls" style="width:100%;margin-bottom:10px">تصدير Excel</button>';
+  h+='<div class="grid"><div class="kc"><span>إجمالي الصافي</span><b>'+n2(tot)+"</b><span>"+PY.rows.length+' موظف</span></div><div class="kc"><span>تم صرفه</span><b>'+n2(paid)+"</b><span>المتبقي "+n2(tot-paid)+'</span></div></div>'+(can("export")?'<button class="sec" data-a="pxls" style="width:100%;margin-bottom:10px">تصدير Excel</button>':"");
   return h+'<div class="grid">'+PY.rows.map(r=>'<button class="kc w" data-a="popen" data-id="'+r.r_uid+'"><span>'+ROLES[r.r_role]+" | "+esc(bn(r.r_branch))+(r.r_paid_at?' <span class="tag">تم الصرف</span>':"")+'</span><b style="font-size:18px;color:var(--tx)">'+esc(r.r_name)+"</b><span>الصافي: "+n2(r.r_net)+" | حضور "+r.r_days+" يوم</span></button>").join("")+"</div>"
 }
 const AK={bonus:"مكافأة",deduction:"خصم",advance:"سلفة"};
@@ -418,6 +430,7 @@ async function payAdmin(r,d){
   return h+'<div class="card"><button data-a="ppay" data-id="'+r.r_uid+'" data-v="'+(r.r_paid_at?0:1)+'" style="width:100%">'+(r.r_paid_at?"إلغاء تسجيل الصرف":"تسجيل أنه تم الصرف ("+n2(r.r_net)+")")+"</button></div>"
 }
 function exportPay(){
+  if(!can("export"))return toast("ليس لديك صلاحية التصدير");
   const rows=(PY.rows||[]).map(r=>({"الموظف":r.r_name,"الدور":ROLES[r.r_role],"الفرع":bn(r.r_branch),"نوع الحساب":r.r_pay_type=="hourly"?"بالساعة":"شهري","الراتب الأساسي":+r.r_base,"سعر الساعة":+r.r_hourly,"الأساسي المستحق":+r.r_base_pay,"أيام الحضور":r.r_days,"ساعات الحضور":hr(r.r_work_min),"دقائق التأخير":+r.r_late_min,"ساعات إضافية":hr(r.r_ot_min),"مبلغ الأوفر تايم":+r.r_ot_pay,"عدد التوصيلات":+r.r_delivered,"عمولة التوصيل":+r.r_comm,"مكافآت":+r.r_bonus,"خصم التأخير":+r.r_late_ded,"أيام الغياب":r.r_absent,"خصم الغياب":+r.r_abs_ded,"خصومات":+r.r_ded,"سلف":+r.r_adv,"الصافي":+r.r_net,"حالة الصرف":r.r_paid_at?"تم الصرف":"لم يُصرف"}));
   const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),"المستحقات");
@@ -425,7 +438,7 @@ function exportPay(){
 }
 let RQ={f:"all",q:"",id:null,form:null,items:[]};
 const RS={in_progress:"جاري الطلب",ordered:"تم الطلب",arrived:"تم الوصول للفرع",delivered:"تم التسليم",unavailable:"أصناف غير متوفرة حالياً"};
-const PL={home:"الشاشة الرئيسية (لوحة التحكم)",attendance:"تسجيل الحضور",reports:"التقارير",employees:"الموظفون",branches:"الفروع",shifts:"الورديات",map:"الخريطة",orders:"عرض طلبات التوصيل",orders_add:"إضافة طلبات توصيل",orders_edit:"تعديل بيانات الطلب",orders_assign:"إسناد / إعادة إسناد الطلب",orders_status:"تغيير حالة الطلب يدوياً والإلغاء",orders_archive:"أرشفة الطلبات",orders_delete:"حذف الطلب",orders_work:"تنفيذ خطوات الطلب (قبول، استلام، في الطريق، تسليم)",requests:"طلبات العملاء",remit:"التوريد (استلام نقدية المناديب)",payroll:"المستحقات والرواتب",field_attendance:"الدوام الميداني (التسجيل خارج نطاق الفرع)",attendance_edit:"تعديل الحضور يدوياً"};
+const PL={home:"الشاشة الرئيسية (لوحة التحكم)",attendance:"تسجيل الحضور",reports:"التقارير",employees:"الموظفون",branches:"الفروع",shifts:"الورديات",map:"الخريطة",orders:"عرض طلبات التوصيل",orders_add:"إضافة طلبات توصيل",orders_edit:"تعديل بيانات الطلب",orders_assign:"إسناد / إعادة إسناد الطلب",orders_status:"تغيير حالة الطلب يدوياً والإلغاء",orders_archive:"أرشفة الطلبات",orders_delete:"حذف الطلب",orders_work:"تنفيذ خطوات الطلب (قبول، استلام، في الطريق، تسليم)",requests:"طلبات العملاء",remit:"التوريد (استلام نقدية المناديب)",payroll:"المستحقات والرواتب",field_attendance:"الدوام الميداني (التسجيل خارج نطاق الفرع)",attendance_edit:"تعديل الحضور يدوياً",my_pay:"عرض مستحقاتي (قسيمة راتبه الخاصة)",export:"تصدير ملفات Excel",requests_delete:"حذف طلبات العملاء",notify_courier_att:"إشعارات حضور وانصراف المناديب"};
 function syncItems(){const iq=document.querySelectorAll(".iq");RQ.items=[...document.querySelectorAll(".in")].map((el,i)=>({n:el.value.trim(),q:parseFloat(iq[i].value)||1,u:(RQ.items[i]||{}).u||false}))}
 async function vPerm(){
   const {data}=await sb.from("role_permissions").select("*");
@@ -441,8 +454,8 @@ async function vReq(){
   const FL=Object.assign({all:"كل الطلبات"},RS,{arch:"الأرشيف"});
   const q=RQ.q.toLowerCase();
   const list=rows.filter(g(RQ.f)).filter(r=>!q||(r.id+" "+r.customer_name+" "+r.phone+" "+mine(r).map(i=>i.item_name).join(" ")).toLowerCase().indexOf(q)>-1);
-  XL.q=list.map(r=>({"رقم":r.id,"التاريخ":dt(r.created_at),"العميل":r.customer_name,"الموبايل":r.phone,"الفرع":bn(r.branch_id),"الحالة":RS[r.status],"الأصناف":mine(r).map(i=>i.item_name+" × "+i.qty+(i.unavailable?" (غير متوفر)":"")).join(" ، ")}));let h='<div class="row" style="margin-bottom:10px"><button data-a="rnew">+ طلب عميل جديد</button><button class="sec" data-a="rxls">تصدير Excel</button></div><div class="card"><div class="row"><div><input id="qs" placeholder="بحث بالاسم أو الموبايل أو الصنف" value="'+esc(RQ.q)+'"></div><div><select id="qf">'+Object.keys(FL).map(k=>'<option value="'+k+'"'+(k==RQ.f?" selected":"")+">"+FL[k]+" ("+rows.filter(g(k)).length+")</option>").join("")+"</select></div></div></div>";
-  h+=list.length?'<div class="grid">'+list.map(r=>'<button class="kc w" data-a="ropen" data-id="'+r.id+'"><span>#'+r.id+' <span class="tag">'+RS[r.status]+"</span>"+(r.archived?' <span class="tag">مؤرشف</span>':"")+'</span><b style="font-size:18px;color:var(--tx)">'+esc(r.customer_name)+"</b><span>"+esc(r.phone)+" | "+mine(r).length+" صنف | "+esc(bn(r.branch_id))+"</span></button>").join("")+"</div>":'<div class="card"><p class="msg">لا توجد طلبات.</p></div>';
+  XL.q=list.map(r=>({"رقم":r.id,"التاريخ":dt(r.created_at),"العميل":r.customer_name,"الموبايل":r.phone,"الفرع":bn(r.branch_id),"الحالة":RS[r.status],"الأصناف":mine(r).map(i=>i.item_name+" × "+i.qty+(i.unavailable?" (غير متوفر)":"")).join(" ، ")}));let h='<div class="row" style="margin-bottom:10px"><button data-a="rnew">+ طلب عميل جديد</button>'+(can("export")?'<button class="sec" data-a="rxls">تصدير Excel</button>':"")+'</div><div class="card"><div class="row"><div><input id="qs" placeholder="بحث بالاسم أو الموبايل أو الصنف" value="'+esc(RQ.q)+'"></div><div><select id="qf">'+Object.keys(FL).map(k=>'<option value="'+k+'"'+(k==RQ.f?" selected":"")+">"+FL[k]+" ("+rows.filter(g(k)).length+")</option>").join("")+"</select></div></div></div>";
+  const cdq=can("requests_delete");h+=cdq&&list.length?selBar("q",{del:true}):"";h+=list.length?'<div class="grid">'+list.map(r=>'<div style="grid-column:1/-1;display:flex;gap:8px;align-items:center">'+(cdq?chk("q",r.id):"")+'<button class="kc w" style="flex:1" data-a="ropen" data-id="'+r.id+'"><span>#'+r.id+' <span class="tag">'+RS[r.status]+"</span>"+(r.archived?' <span class="tag">مؤرشف</span>':"")+'</span><b style="font-size:18px;color:var(--tx)">'+esc(r.customer_name)+"</b><span>"+esc(r.phone)+" | "+mine(r).length+" صنف | "+esc(bn(r.branch_id))+"</span></button></div>").join("")+"</div>":'<div class="card"><p class="msg">لا توجد طلبات.</p></div>';
   return h
 }
 function reqForm(r){
@@ -474,8 +487,8 @@ async function vOrdMgr(){
   const FL={all:"كل الطلبات",new:"جديدة",open:"قيد التنفيذ",done:"تم التوصيل",problem:"مؤجلة / مرفوضة",cancelled:"ملغية",arch:"الأرشيف"};
   const q=O.q.toLowerCase();
   const list=rows.filter(g[O.f]).filter(r=>!q||(r.id+" "+r.customer_name+" "+r.phone+" "+r.address).toLowerCase().indexOf(q)>-1);
-  XL.o=list.map(o=>({"رقم":o.id,"التاريخ":dt(o.created_at),"العميل":o.customer_name,"الموبايل":o.phone,"العنوان":o.address,"المنطقة":o.area||"","المندوب":o.cr?o.cr.full_name:"","الحالة":ST[o.status],"قيمة الطلب":n2(o.amount),"رسوم التوصيل":n2(o.delivery_fee),"المطلوب تحصيله":due(o),"طريقة الدفع":PM[o.payment_method]||""}));let h='<div class="row" style="margin-bottom:10px">'+(can("orders_add")?'<button data-a="onew">+ طلب جديد</button>':"")+'<button class="sec" data-a="oxls">تصدير Excel</button></div><div class="card"><div class="row"><div><input id="oq" placeholder="بحث بالاسم أو الموبايل أو رقم الطلب" value="'+esc(O.q)+'"></div><div><select id="of">'+Object.keys(FL).map(k=>'<option value="'+k+'"'+(k==O.f?" selected":"")+">"+FL[k]+" ("+rows.filter(g[k]).length+")</option>").join("")+"</select></div></div></div>";
-  h+=list.length?'<div class="grid">'+list.map(r=>'<button class="kc w" data-a="oopen" data-id="'+r.id+'"><span>#'+r.id+' <span class="tag">'+ST[r.status]+"</span>"+(r.archived?' <span class="tag">مؤرشف</span>':"")+'</span><b style="font-size:18px;color:var(--tx)">'+esc(r.customer_name)+"</b><span>"+esc(r.area||r.address)+" | "+(r.cr?esc(r.cr.full_name):"لم يُسند")+" | تحصيل "+due(r)+"</span></button>").join("")+"</div>":'<div class="card"><p class="msg">لا توجد طلبات.</p></div>';
+  XL.o=list.map(o=>({"رقم":o.id,"التاريخ":dt(o.created_at),"العميل":o.customer_name,"الموبايل":o.phone,"العنوان":o.address,"المنطقة":o.area||"","المندوب":o.cr?o.cr.full_name:"","الحالة":ST[o.status],"قيمة الطلب":n2(o.amount),"رسوم التوصيل":n2(o.delivery_fee),"المطلوب تحصيله":due(o),"طريقة الدفع":PM[o.payment_method]||""}));let h='<div class="row" style="margin-bottom:10px">'+(can("orders_add")?'<button data-a="onew">+ طلب جديد</button>':"")+(can("export")?'<button class="sec" data-a="oxls">تصدير Excel</button>':"")+'</div><div class="card"><div class="row"><div><input id="oq" placeholder="بحث بالاسم أو الموبايل أو رقم الطلب" value="'+esc(O.q)+'"></div><div><select id="of">'+Object.keys(FL).map(k=>'<option value="'+k+'"'+(k==O.f?" selected":"")+">"+FL[k]+" ("+rows.filter(g[k]).length+")</option>").join("")+"</select></div></div></div>";
+  const cdo=can("orders_delete")||can("orders_archive");h+=cdo&&list.length?selBar("o",{del:can("orders_delete"),arch:can("orders_archive")}):"";h+=list.length?'<div class="grid">'+list.map(r=>'<div style="grid-column:1/-1;display:flex;gap:8px;align-items:center">'+(cdo?chk("o",r.id):"")+'<button class="kc w" style="flex:1" data-a="oopen" data-id="'+r.id+'"><span>#'+r.id+' <span class="tag">'+ST[r.status]+"</span>"+(r.archived?' <span class="tag">مؤرشف</span>':"")+'</span><b style="font-size:18px;color:var(--tx)">'+esc(r.customer_name)+"</b><span>"+esc(r.area||r.address)+" | "+(r.cr?esc(r.cr.full_name):"لم يُسند")+" | تحصيل "+due(r)+"</span></button></div>").join("")+"</div>":'<div class="card"><p class="msg">لا توجد طلبات.</p></div>';
   return h
 }
 function ordForm(r,copts){
@@ -509,7 +522,7 @@ async function vOrdCour(){
   const SI={assigned:0,accepted:1,picked_up:2,on_the_way:3,delivered:4},sp=r=>'<div style="display:flex;gap:4px;margin:8px 0">'+["قبول","استلام","في الطريق","تسليم"].map((x,i)=>'<span class="tag" style="flex:1;text-align:center;'+((SI[r.status]||0)>i?"":"background:var(--bg);color:var(--mu);")+'">'+((SI[r.status]||0)>i?"✔ ":"")+x+"</span>").join("")+"</div>";
   const card=r=>{
     let a="";
-    if(!can("orders_work"))a='<p class="msg">ليس لديك صلاحية تنفيذ الطلبات.</p>';else if(r.status=="assigned")a=btn(r,"accepted","قبول الطلب");
+    if(!can("orders_work")&&me.role!="courier")a='<p class="msg">ليس لديك صلاحية تنفيذ الطلبات.</p>';else if(r.status=="assigned")a=btn(r,"accepted","قبول الطلب");
     else if(r.status=="accepted")a=btn(r,"picked_up","استلام الطلب");
     else if(r.status=="picked_up")a=btn(r,"on_the_way","في الطريق");
     else a='<label>ملاحظة (إلزامية عند الرفض أو التأجيل)</label><input id="n'+r.id+'"><label>موعد التأجيل (اختياري)</label><input type="datetime-local" id="d'+r.id+'"><div class="big"><button data-a="step" data-id="'+r.id+'" data-s="delivered">تم التسليم</button><button class="out" data-a="step" data-id="'+r.id+'" data-s="postponed">تأجيل</button></div>'+btn(r,"refused","العميل رفض الاستلام","sec");
@@ -522,7 +535,7 @@ const RT={att:"الحضور والانصراف",hrs:"ساعات العمل وا�
 async function vRep(){
   if(!R.from){const t=new Date().toLocaleDateString("sv-SE",{timeZone:"Africa/Cairo"});R.from=t.slice(0,8)+"01";R.to=t}
   const pr=(await sb.from("profiles").select("id,full_name").eq("active",true).order("full_name")).data||[];
-  let h='<div class="card noprint"><h2>التقارير</h2><label>نوع التقرير</label><select id="rtp">'+Object.keys(RT).map(k=>'<option value="'+k+'"'+(k==R.type?" selected":"")+">"+RT[k]+"</option>").join("")+'</select><label>الموظف</label><select id="re"><option value="">كل الموظفين</option>'+pr.map(p=>'<option value="'+p.id+'"'+(p.id==R.e?" selected":"")+">"+esc(p.full_name)+"</option>").join("")+'</select><div class="row"><div><label>من</label><input type="date" id="rf" value="'+R.from+'"></div><div><label>إلى</label><input type="date" id="rt" value="'+R.to+'"></div></div><label>الفرع</label><select id="rb">'+opt(C.b,R.b,"كل الفروع")+'</select><div class="row" style="margin-top:10px"><button data-a="rep">عرض التقرير</button><button class="sec" data-a="xls"'+(R.out&&R.out.x.length?"":" disabled")+'>Excel</button><button class="sec" data-a="prt">طباعة</button></div></div>';
+  let h='<div class="card noprint"><h2>التقارير</h2><label>نوع التقرير</label><select id="rtp">'+Object.keys(RT).map(k=>'<option value="'+k+'"'+(k==R.type?" selected":"")+">"+RT[k]+"</option>").join("")+'</select><label>الموظف</label><select id="re"><option value="">كل الموظفين</option>'+pr.map(p=>'<option value="'+p.id+'"'+(p.id==R.e?" selected":"")+">"+esc(p.full_name)+"</option>").join("")+'</select><div class="row"><div><label>من</label><input type="date" id="rf" value="'+R.from+'"></div><div><label>إلى</label><input type="date" id="rt" value="'+R.to+'"></div></div><label>الفرع</label><select id="rb">'+opt(C.b,R.b,"كل الفروع")+'</select><div class="row" style="margin-top:10px"><button data-a="rep">عرض التقرير</button>'+(can("export")?'<button class="sec" data-a="xls"'+(R.out&&R.out.x.length?"":" disabled")+'>Excel</button>':"")+'<button class="sec" data-a="prt">طباعة</button></div></div>';
   if(!R.out)return h;
   const o=R.out,cols=o.x.length?Object.keys(o.x[0]):[];
   h+='<div class="card"><h2>'+RT[R.type]+'</h2><p class="msg">من '+R.from+" إلى "+R.to+'</p></div><div class="grid">'+o.k.map(k=>'<div class="kc" style="cursor:default"><span>'+k[0]+"</span><b>"+k[1]+"</b></div>").join("")+"</div>";
@@ -575,6 +588,7 @@ async function runRep(){
   R.out={x,k,note};render()
 }
 function exportXls(){
+  if(!can("export"))return toast("ليس لديك صلاحية التصدير");
   const x=(R.out&&R.out.x)||[];if(!x.length)return;
   const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(x),RT[R.type].slice(0,30));
@@ -584,7 +598,7 @@ function exportXls(){
 
 document.addEventListener("click",async ev=>{
   const t=ev.target.closest("[data-t],[data-a],[data-del]");if(!t)return;
-  if(t.dataset.t){document.body.classList.remove("mo");tab=t.dataset.t;H.detail=null;O.id=null;O.form=null;RQ.id=null;RQ.form=null;PY.id=null;BE.id=null;BE.t=null;EV.id=null;EV.form=false;return render()}
+  if(t.dataset.t){document.body.classList.remove("mo");tab=t.dataset.t;H.detail=null;O.id=null;O.form=null;RQ.id=null;RQ.form=null;PY.id=null;BE.id=null;BE.t=null;EV.id=null;EV.form=false;SEL.o.clear();SEL.q.clear();SEL.e.clear();return render()}
   if(t.dataset.del){const [tb,id]=t.dataset.del.split(":");const {error}=await sb.from(tb).delete().eq("id",id);if(error)return toast(error.message.indexOf("foreign")>-1?"لا يمكن الحذف لأنه مستخدم عند موظفين":error.message);await loadRef();return render()}
   const a=t.dataset.a;
   if(a=="login"){let u=val("lu");if(u.indexOf("@")<0)u=u.toLowerCase()+"@drahem.app";const {error}=await sb.auth.signInWithPassword({email:u,password:$("lp").value});if(error)toast("خطأ في الدخول: "+error.message);else boot().catch(x=>toast("خطأ: "+x.message))}
@@ -594,7 +608,17 @@ document.addEventListener("click",async ev=>{
   else if(a=="xls")exportXls();
   else if(a=="prt")window.print();
   else if(a=="beep")beep();
+  else if(a=="bdel"){
+    const w=t.dataset.w,ids=[...SEL[w]];if(!ids.length)return toast("حدد عناصر أولاً");
+    if(!confirm("حذف "+ids.length+" نهائياً؟ لا يمكن التراجع."))return;
+    let msg;
+    if(w=="e"){let ok=0,bad=0;for(const id of ids){const {error}=await sb.rpc("delete_employee",{p_user:id});if(error)bad++;else ok++}msg="تم حذف "+ok+(bad?"، وتعذر "+bad+" (لهم سجلات، عطّلهم بدلاً من الحذف)":"")}
+    else{const {error,count}=await sb.from(w=="o"?"orders":"customer_requests").delete({count:"exact"}).in("id",ids);msg=error?error.message:"تم حذف "+(count==null?ids.length:count)}
+    SEL[w].clear();toast(msg);render()}
+  else if(a=="barch"){const ids=[...SEL.o];if(!ids.length)return toast("حدد طلبات أولاً");const {error}=await sb.from("orders").update({archived:true}).in("id",ids);SEL.o.clear();toast(error?error.message:"تمت أرشفة "+ids.length);render()}
+  else if(a=="bdis"){const ids=[...SEL.e].filter(i=>i!=me.id);if(!ids.length)return toast("حدد موظفين أولاً");if(!confirm("تعطيل "+ids.length+" حساب؟"))return;const {error}=await sb.from("profiles").update({active:false}).in("id",ids);SEL.e.clear();toast(error?error.message:"تم تعطيل "+ids.length);render()}
   else if(a=="pushon"){await pushOn();updPushBar()}
+  else if(a=="pushlater"){try{localStorage.setItem("pushdm",Date.now())}catch(e){}updPushBar()}
   else if(a=="pushtest"){const {error}=await sb.rpc("send_test_notification");toast(error?error.message:"تم إرسال إشعار تجريبي، انتظر ثوانٍ")}
   else if(a=="fieldtog"){const {error}=await sb.from("profiles").update({field_ok:t.dataset.v=="1"}).eq("id",t.dataset.id);toast(error?error.message:(t.dataset.v=="1"?"تم تفعيل الدوام الميداني":"تم إيقاف الدوام الميداني"));render()}
   else if(a=="oxls")xlsOut(XL.o,"orders");
@@ -694,6 +718,8 @@ document.addEventListener("click",async ev=>{
 document.addEventListener("change",async ev=>{
   const e=ev.target;
   if(e.id=="aed_d"||e.id=="aed_b"){AE.d=$("aed_d").value||AE.d;AE.b=$("aed_b").value;return render()}
+  if(e.classList&&e.classList.contains("sel")){const w=e.dataset.w;if(e.checked)SEL[w].add(e.dataset.i);else SEL[w].delete(e.dataset.i);const c=$("selcnt_"+w);if(c)c.textContent=SEL[w].size+" محدد";return}
+  if(e.classList&&e.classList.contains("selall")){const w=e.dataset.w;document.querySelectorAll('.sel[data-w="'+w+'"]').forEach(x=>{x.checked=e.checked;if(e.checked)SEL[w].add(x.dataset.i);else SEL[w].delete(x.dataset.i)});const c=$("selcnt_"+w);if(c)c.textContent=SEL[w].size+" محدد";return}
   if(e.id=="eq"||e.id=="er2"){EV.id=null;EM.q=$("eq").value.trim();EM.r=$("er2").value;return render()}
   if(e.id=="atd"||e.id=="atb"||e.id=="atf"){AT.d=$("atd").value||AT.d;AT.b=$("atb").value;AT.f=$("atf").value;return render()}
   if(e.id=="pm"){PY.m=e.value||PY.m;PY.id=null;return render()}
