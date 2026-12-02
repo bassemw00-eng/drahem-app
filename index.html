@@ -79,6 +79,7 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",
 const can=k=>!!me&&me.active&&(me.role=="gm"||perms.indexOf(k)>-1);
 const fm=m=>{m=Math.round(m||0);return m<60?m+" د":Math.floor(m/60)+" س "+(m%60?m%60+" د":"")};
 const hm=x=>x?new Date(x).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Cairo"}):"-";
+const inB=(p,b)=>p.branch_id==b||(p.extra_branches||[]).indexOf(+b)>-1;
 const opt=(a,sel,ph)=>(ph?'<option value="">'+ph+"</option>":"")+a.map(x=>'<option value="'+x.id+'"'+(x.id==sel?" selected":"")+">"+esc(x.name)+"</option>").join("");
 const roleOpt=sel=>Object.keys(ROLES).filter(k=>k!="gm"||(me&&me.role=="gm")).map(k=>'<option value="'+k+'"'+(k==sel?" selected":"")+">"+ROLES[k]+"</option>").join("");
 function toast(t){const x=$("toast");x.textContent=t;x.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>x.style.display="none",4000)}
@@ -112,7 +113,7 @@ function vLogin(){return'<div style="text-align:center;margin:6px 0 14px"><img a
 let AT={t:"me",d:"",b:"",f:"all"},GEO=null;
 const box=(k,v)=>'<div style="background:var(--bg);border-radius:12px;padding:10px;flex:1"><small class="msg">'+k+'</small><br><b style="font-size:18px">'+v+"</b></div>";
 function geoHtml(){
-  const b=C.b.find(x=>x.id==me.branch_id);
+  const bl=C.b.filter(x=>x.id==me.branch_id||(me.extra_branches||[]).indexOf(x.id)>-1);let b=C.b.find(x=>x.id==me.branch_id)||bl[0];if(GEO&&bl.length>1)b=bl.slice().sort((x,y)=>dist(GEO.lat,GEO.lng,x.lat,x.lng)-dist(GEO.lat,GEO.lng,y.lat,y.lng))[0];
   const head='<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">تحقق الموقع الجغرافي</h2><button class="sec" data-a="geo">تحديث</button></div>';
   if(!b)return head+'<p class="msg">لم يتم تحديد فرع لك.</p>';
   if(!GEO)return head+'<p class="msg">'+(GEO===0?"تعذر تحديد موقعك. فعّل الموقع وأعطِ التطبيق الإذن.":"جاري تحديد موقعك...")+"</p>";
@@ -146,9 +147,9 @@ async function vAtMe(){
 async function vAtTeam(){
   const tdy=new Date().toLocaleDateString("sv-SE",{timeZone:"Africa/Cairo"});
   if(!AT.d)AT.d=tdy;
-  const [pr,at]=await Promise.all([sb.from("profiles").select("id,full_name,role,branch_id").eq("active",true).order("full_name"),AT.d==tdy?sb.from("attendance").select("*").or("work_date.eq."+AT.d+",check_out.is.null"):sb.from("attendance").select("*").eq("work_date",AT.d)]);
+  const [pr,at]=await Promise.all([sb.from("profiles").select("id,full_name,role,branch_id,extra_branches").eq("active",true).order("full_name"),AT.d==tdy?sb.from("attendance").select("*").or("work_date.eq."+AT.d+",check_out.is.null"):sb.from("attendance").select("*").eq("work_date",AT.d)]);
   const am={};(at.data||[]).filter(a=>a.work_date==AT.d||Date.now()-new Date(a.check_in)<72e6).forEach(a=>am[a.user_id]=a);
-  const L=(pr.data||[]).filter(p=>(!AT.b||p.branch_id==AT.b)&&(p.role!="gm"||am[p.id]));
+  const L=(pr.data||[]).filter(p=>(!AT.b||inB(p,AT.b))&&(p.role!="gm"||am[p.id]));
   const st=p=>!am[p.id]?"absent":(am[p.id].check_out?"done":"open");
   const F={all:["الكل",()=>true],open:["وردية مفتوحة",p=>st(p)=="open"],done:["مكتمل",p=>st(p)=="done"],absent:["غائب",p=>st(p)=="absent"],late:["متأخر",p=>am[p.id]&&am[p.id].late_min>0],field:["ميداني",p=>am[p.id]&&am[p.id].field],review:["بانتظار المراجعة",p=>am[p.id]&&am[p.id].field&&!am[p.id].reviewed]};
   const rows=L.filter(F[AT.f]?F[AT.f][1]:F.all[1]),now=Date.now(),wmin=a=>a.check_out?a.work_min:Math.max(0,Math.round((now-new Date(a.check_in))/60000));
@@ -267,6 +268,7 @@ function empDetail(p){
   if(p.role!="gm")h+='<div class="card"><h2>الدوام الميداني</h2><p class="msg">'+(p.field_ok?"مفعّل: يسجل الحضور والانصراف من أي مكان، ويُعلَّم للمراجعة.":"غير مفعّل: يسجل داخل نطاق فرعه فقط.")+'</p><button '+(p.field_ok?'class="del" style="border:1px solid var(--rd)" ':"")+'data-a="fieldtog" data-id="'+p.id+'" data-v="'+(p.field_ok?0:1)+'">'+(p.field_ok?"إيقاف الدوام الميداني":"تفعيل الدوام الميداني")+'</button></div>';
   if(p.role!="gm")h+=schedCard(p);
   h+='<div class="card"><h2>البيانات</h2><label>الاسم</label><input id="en2" value="'+esc(p.full_name)+'"><label>رقم الموبايل</label><input id="eph2" inputmode="tel" value="'+esc(p.phone||"")+'"><button class="sec" data-a="esave" data-id="'+p.id+'" style="margin-top:8px">حفظ الاسم والموبايل</button><label>الدور</label>'+sel("role",roleOpt(p.role))+'<div class="row"><div><label>الفرع</label>'+sel("branch_id",opt(C.b,p.branch_id,"بدون فرع"))+"</div><div><label>الوردية</label>"+sel("shift_id",opt(C.s,p.shift_id,"بدون وردية"))+"</div></div><label>حالة الحساب</label>"+sel("active",'<option value="true"'+(p.active?" selected":"")+'>مفعل</option><option value="false"'+(p.active?"":" selected")+">معطل</option>")+"</div>";
+  if(p.role!="gm")h+='<div class="card"><h2>فروع إضافية</h2><p class="msg">اختار الفروع التانية اللي الموظف يقدر يسجل منها حضوره (غير فرعه الأساسي).</p>'+C.b.filter(b=>b.id!=p.branch_id).map(b=>'<label style="display:flex;align-items:center;gap:10px;color:var(--tx);margin:6px 0"><input type="checkbox" class="xb" data-id="'+p.id+'" data-b="'+b.id+'" style="width:22px;height:22px;flex:none;margin:0"'+((p.extra_branches||[]).indexOf(b.id)>-1?" checked":"")+">"+esc(b.name)+"</label>").join("")+"</div>";
   if(p.role!="gm")h+='<div class="card"><h2>الجهاز</h2><p class="msg">'+(p.device_id?"الحساب مرتبط بجهاز":"لم يُربط جهاز بعد")+"</p>"+(p.device_id?'<button class="sec" data-a="rdev" data-id="'+p.id+'">فك ارتباط الجهاز</button>':"")+"</div>";
   if(gm)h+='<div class="card"><h2>تغيير كلمة السر</h2><label>كلمة السر الجديدة (6 أحرف على الأقل)</label><input id="np2" type="text" autocomplete="off"><button data-a="setpw" data-id="'+p.id+'" style="margin-top:8px;width:100%">تعيين كلمة السر</button></div>';
   if(p.id!=me.id&&p.role!="gm")h+='<div class="card"><h2>حذف الموظف</h2><p class="msg">لو للموظف سجلات حضور أو طلبات، عطّل حسابه بدلاً من الحذف.</p><button class="del" data-a="empdel" data-id="'+p.id+'" style="width:100%;border:1px solid var(--rd)">حذف الموظف</button></div>';
@@ -287,8 +289,8 @@ let H={date:"",b:"",detail:null};
 const bn=id=>(C.b.find(x=>x.id==id)||{}).name||"-";
 async function vHome(){
   if(!H.date)H.date=new Date().toLocaleDateString("sv-SE",{timeZone:"Africa/Cairo"});
-  const [pr,at,od]=await Promise.all([sb.from("profiles").select("id,full_name,role,branch_id").eq("active",true),(H.date==new Date().toLocaleDateString("sv-SE",{timeZone:"Africa/Cairo"})?sb.from("attendance").select("*").or("work_date.eq."+H.date+",check_out.is.null"):sb.from("attendance").select("*").eq("work_date",H.date)),sb.from("orders").select("*,cr:profiles!orders_courier_id_fkey(full_name)").order("id",{ascending:false}).limit(500)]);
-  let P=pr.data||[];if(H.b)P=P.filter(p=>p.branch_id==H.b);
+  const [pr,at,od]=await Promise.all([sb.from("profiles").select("id,full_name,role,branch_id,extra_branches").eq("active",true),(H.date==new Date().toLocaleDateString("sv-SE",{timeZone:"Africa/Cairo"})?sb.from("attendance").select("*").or("work_date.eq."+H.date+",check_out.is.null"):sb.from("attendance").select("*").eq("work_date",H.date)),sb.from("orders").select("*,cr:profiles!orders_courier_id_fkey(full_name)").order("id",{ascending:false}).limit(500)]);
+  let P=pr.data||[];if(H.b)P=P.filter(p=>inB(p,H.b));
   const pm={};P.forEach(p=>pm[p.id]=p);
   const A=(at.data||[]).filter(a=>pm[a.user_id]&&(a.work_date==H.date||Date.now()-new Date(a.check_in)<72e5*10)),seen={};A.forEach(a=>seen[a.user_id]=1);
   const present=A.filter(a=>!a.check_out),left=A.filter(a=>a.check_out),late=A.filter(a=>a.late_min>0),absent=P.filter(p=>!seen[p.id]&&p.role!="gm");
@@ -394,8 +396,8 @@ function initMap(){
 let AE={d:"",b:""};
 async function vAed(){
   if(!AE.d)AE.d=new Date().toLocaleDateString("sv-SE",{timeZone:"Africa/Cairo"});
-  const [pr,at]=await Promise.all([sb.from("profiles").select("id,full_name,role,branch_id").eq("active",true).order("full_name"),sb.from("attendance").select("*").eq("work_date",AE.d)]);
-  let P=pr.data||[];if(AE.b)P=P.filter(p=>p.branch_id==AE.b);
+  const [pr,at]=await Promise.all([sb.from("profiles").select("id,full_name,role,branch_id,extra_branches").eq("active",true).order("full_name"),sb.from("attendance").select("*").eq("work_date",AE.d)]);
+  let P=pr.data||[];if(AE.b)P=P.filter(p=>inB(p,AE.b));
   const am={};(at.data||[]).forEach(a=>am[a.user_id]=a);
   const tm=x=>x?new Date(x).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Cairo"}):"";
   return'<div class="card"><h2>تعديل الحضور يدوياً</h2><div class="row"><div><label>التاريخ</label><input type="date" id="aed_d" value="'+AE.d+'"></div><div><label>الفرع</label><select id="aed_b">'+opt(C.b,AE.b,"كل الفروع")+'</select></div></div><p class="msg">اكتب وقت الحضور والانصراف واضغط حفظ. التأخير والأوفر تايم بيتحسبوا تلقائياً من وردية الموظف.</p></div>'+P.map(p=>{const a=am[p.id];return'<div class="card"><b>'+esc(p.full_name)+"</b> "+(a?(a.edited_at?'<span class="tag">معدّل يدوياً</span>':'<span class="tag">مسجل</span>'):'<span class="tag">بدون سجل</span>')+'<div class="row"><div><label>حضور</label><input type="time" id="ai_'+p.id+'" value="'+tm(a&&a.check_in)+'"></div><div><label>انصراف</label><input type="time" id="ao_'+p.id+'" value="'+tm(a&&a.check_out)+'"></div></div><div class="row" style="margin-top:8px"><button data-a="asave" data-id="'+p.id+'">حفظ</button>'+(a?'<button class="del" data-a="adel" data-id="'+p.id+'" style="border:1px solid var(--rd)">حذف السجل</button>':"")+"</div></div>"}).join("")
@@ -569,8 +571,8 @@ async function runRep(){
   R.type=$("rtp").value;R.from=val("rf");R.to=val("rt");R.b=val("rb");R.e=val("re");
   if(!R.from||!R.to)return toast("اختر تاريخ البداية والنهاية");
   const T=R.type,cd=x=>new Date(x).toLocaleDateString("sv-SE",{timeZone:"Africa/Cairo"}),inR=x=>{const d=cd(x);return d>=R.from&&d<=R.to};
-  const pm={};((await sb.from("profiles").select("id,full_name,role,branch_id")).data||[]).forEach(p=>pm[p.id]=p);
-  const nm=id=>(pm[id]||{}).full_name||"-",okU=id=>{const p=pm[id];return !!p&&(!R.b||p.branch_id==R.b)&&(!R.e||p.id==R.e)};
+  const pm={};((await sb.from("profiles").select("id,full_name,role,branch_id,extra_branches")).data||[]).forEach(p=>pm[p.id]=p);
+  const nm=id=>(pm[id]||{}).full_name||"-",okU=id=>{const p=pm[id];return !!p&&(!R.b||inB(p,R.b))&&(!R.e||p.id==R.e)};
   const sum=(a,f)=>a.reduce((t,y)=>t+(+f(y)||0),0),grp=(a,f)=>{const m={};a.forEach(y=>{(m[f(y)]=m[f(y)]||[]).push(y)});return m};
   let x=[],k=[],note="",A=[],O=[];
   if(["att","hrs","ot","cmp"].indexOf(T)>-1){const {data,error}=await sb.from("attendance").select("*").gte("work_date",R.from).lte("work_date",R.to).limit(5000);if(error)return toast(error.message);A=(data||[]).filter(a=>okU(a.user_id))}
@@ -750,6 +752,7 @@ document.addEventListener("click",async ev=>{
 });
 document.addEventListener("change",async ev=>{
   const e=ev.target;
+  if(e.classList&&e.classList.contains("xb")){const ids=[...document.querySelectorAll('.xb[data-id="'+e.dataset.id+'"]')].filter(x=>x.checked).map(x=>+x.dataset.b);const {error}=await sb.from("profiles").update({extra_branches:ids}).eq("id",e.dataset.id);toast(error?error.message:"تم الحفظ");return}
   if(e.id=="aed_d"||e.id=="aed_b"){AE.d=$("aed_d").value||AE.d;AE.b=$("aed_b").value;return render()}
   if(e.classList&&e.classList.contains("sel")){const w=e.dataset.w;if(e.checked)SEL[w].add(e.dataset.i);else SEL[w].delete(e.dataset.i);const c=$("selcnt_"+w);if(c)c.textContent=SEL[w].size+" محدد";return}
   if(e.classList&&e.classList.contains("selall")){const w=e.dataset.w;document.querySelectorAll('.sel[data-w="'+w+'"]').forEach(x=>{x.checked=e.checked;if(e.checked)SEL[w].add(x.dataset.i);else SEL[w].delete(x.dataset.i)});const c=$("selcnt_"+w);if(c)c.textContent=SEL[w].size+" محدد";return}
