@@ -41,7 +41,7 @@ header{border-bottom:1px solid #d9a90f55;padding-bottom:10px}
 #dr{position:fixed;top:0;bottom:0;right:0;width:78%;max-width:300px;background:var(--sf);border-left:1px solid var(--bd);z-index:21;transform:translateX(100%);transition:transform .22s;padding:calc(14px + env(safe-area-inset-top)) 12px 20px;overflow-y:auto}
 body.mo #dr{transform:none}body.mo #ov{display:block}
 #dr .dh{padding:4px 6px 14px;margin-bottom:8px;border-bottom:1px solid var(--bd)}#dr .dh b{display:block;font-size:17px}#dr .dh small{color:var(--mu)}
-#dr button{display:block;width:100%;text-align:right;background:transparent;color:var(--tx);padding:12px;font-size:15px;font-weight:500;margin-bottom:2px}
+#dr button{display:flex;align-items:center;gap:12px;width:100%;text-align:right;background:transparent;color:var(--tx);padding:12px;font-size:15px;font-weight:500;margin-bottom:2px;position:relative}#dr button .ic{width:26px;text-align:center;font-size:18px;flex:none;line-height:1}#dr button .lb{flex:1}#dr button[data-t]:not(.on)::after{content:"";position:absolute;left:14px;right:14px;bottom:-2px;height:1px;background:var(--bd);opacity:.7}#dr button.sec{justify-content:center}
 #dr button.on{background:var(--ac2);color:var(--ac);font-weight:700}
 #dr button.sec{background:var(--ac2);color:var(--ac);text-align:center}
 .tag{font-size:12px;background:var(--ac2);color:var(--ac);padding:2px 8px;border-radius:8px;font-weight:600}
@@ -71,6 +71,7 @@ const DID=(()=>{try{let d=localStorage.getItem("did");if(!d){d=(window.crypto&&c
 const URL_="https://tzivcmkzkgpzkhpnudbp.supabase.co",KEY="sb_publishable_tRq9m7SyJQW3vVCfYVQ1Jw_RawfN87s";
 const sb=supabase.createClient(URL_,KEY);
 const ROLES={gm:"مدير عام",courier:"مندوب توصيل",supervisor:"مشرف مناديب",pharmacist:"صيدلي",assistant:"مساعد صيدلي",branch_manager:"مدير فرع",admin:"إداري",accountant:"محاسب",coder:"تكويد"};
+const IC={home:"🏠",att:"🕒",rep:"📊",ord:"📦",map:"🗺️",req:"🛒",aed:"✏️",pay:"💰",rem:"💵",perm:"🔑",setup:"⚙️",nt:"🔔",me:"👤",bk:"💾",emp:"👥",br:"🏪",sh:"⏰"};
 const TABS=[["home","الرئيسية",null],["att","الحضور","attendance"],["rep","التقارير","reports"],["ord","الطلبات","orders"],["map","الخريطة","map"],["req","طلبات العملاء","requests"],["aed","تعديل الحضور","attendance_edit"],["pay","المستحقات والرواتب","payroll"],["rem","التوريد","remit"],["perm","الصلاحيات",null],["setup","تهيئة النظام","branches"],["nt","الإشعارات",null],["me","حسابي",null],["bk","النسخ الاحتياطي",null],["emp","الموظفون","employees"],["br","الفروع","branches"],["sh","الورديات","shifts"]];
 let me=null,perms=[],tab="att",C={b:[],s:[]},unread=0,ch=null,AC=null;
 const $=i=>document.getElementById(i);
@@ -103,7 +104,7 @@ async function render(){
   if(!me){$("bkbar").style.display="none";$("pushbar").style.display="none";$("v").innerHTML=vLogin();$("dr").innerHTML="";document.body.classList.remove("mo");return}
   const tabs=TABS.filter(t=>t[0]=="att"||t[0]=="nt"||t[0]=="me"||(t[0]=="pay"&&can("my_pay"))||(t[0]=="home"?can("home"):can(t[2]))||(t[0]=="ord"&&me.role=="courier"));
   if(!tabs.some(t=>t[0]==tab))tab="att";
-  $("dr").innerHTML='<div class="dh"><b>'+esc(me.full_name)+"</b><small>"+ROLES[me.role]+"</small></div>"+tabs.map(t=>'<button data-t="'+t[0]+'" class="'+(t[0]==tab?"on":"")+'">'+(t[0]=="pay"&&!can("payroll")?"مستحقاتي":t[1])+(t[0]=="nt"&&unread?" ("+unread+")":"")+(TK[t[0]]?bdg(TK[t[0]]):"")+"</button>").join("")+(DI?'<button class="sec" data-a="install" style="margin-top:12px">تثبيت التطبيق على الجهاز</button>':"");
+  $("dr").innerHTML='<div class="dh"><b>'+esc(me.full_name)+"</b><small>"+ROLES[me.role]+"</small></div>"+tabs.map(t=>'<button data-t="'+t[0]+'" class="'+(t[0]==tab?"on":"")+'"><span class="ic">'+(IC[t[0]]||"•")+'</span><span class="lb">'+(t[0]=="pay"&&!can("payroll")?"مستحقاتي":t[1])+(t[0]=="nt"&&unread?" ("+unread+")":"")+(TK[t[0]]?bdg(TK[t[0]]):"")+"</span></button>").join("")+(DI?'<button class="sec" data-a="install" style="margin-top:12px">تثبيت التطبيق على الجهاز</button>':"");
   $("v").innerHTML=await {rem:vRem,me:vMe,bk:vBk,aed:vAed,setup:vSetup,pay:vPay,req:vReq,perm:vPerm,map:vMap,home:vHome,att:vAtt,ord:vOrd,nt:vNt,rep:vRep,emp:vEmp,br:vBr,sh:vSh}[tab]();if(tab=="map")initMap();else killMap();if(tab=="att"&&$("geo")&&(!GEO||Date.now()-GEO.ts>45000))refreshGeo();navTrack();updPushBar();markKind()
 }
 function vLogin(){return'<div style="text-align:center;margin:6px 0 14px"><img alt="Darahem Pharmacy" src="'+LOGO+'" style="width:190px;height:190px;border-radius:24px"></div><div class="card"><h2>تسجيل الدخول</h2><label>اسم المستخدم أو الإيميل</label><input id="lu" autocapitalize="off" autocomplete="username"><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><button data-a="login" style="width:100%;margin-top:12px">دخول</button></div>'}
@@ -333,7 +334,7 @@ function listen(){if(ch)return;ch=sb.channel("nt-"+me.id).on("postgres_changes",
 async function vNt(){
   const {data}=await sb.from("notifications").select("*").eq("user_id",me.id).order("id",{ascending:false}).limit(50);
   const rows=data||[];
-  if(unread){await sb.from("notifications").update({read:true}).eq("user_id",me.id).eq("read",false);unread=0;UC={};const b=$("dr").querySelector('[data-t="nt"]');if(b)b.textContent="الإشعارات"}
+  if(unread){await sb.from("notifications").update({read:true}).eq("user_id",me.id).eq("read",false);unread=0;UC={};const b=$("dr").querySelector('[data-t="nt"]');if(b){const l=b.querySelector(".lb");if(l)l.textContent="الإشعارات"}}
   return'<div class="card"><h2>الإشعارات</h2><button class="sec" data-a="beep">اختبار الصوت</button><p class="msg">الصوت يشتغل والتطبيق مفتوح، بعد أول لمسة للشاشة.</p></div><div class="card">'+(rows.length?rows.map(r=>'<div class="it"'+(r.read?"":' style="border-right:3px solid var(--ac);padding-right:8px"')+"><b>"+esc(r.title)+"</b><small> | "+hm(r.created_at)+"</small><br>"+esc(r.body)+"</div>").join(""):'<p class="msg">لا توجد إشعارات.</p>')+"</div>"
 }
 async function vOrd(){return(me.role=="courier"||!can("orders"))?vOrdCour():vOrdMgr()}
