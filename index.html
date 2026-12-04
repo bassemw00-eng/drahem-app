@@ -449,19 +449,78 @@ function lateRulesHtml(s){
 }
 function readLateRules(){const o=[];for(let i=0;i<3;i++){const a=parseInt($("lr_o"+i).value),b=parseFloat($("lr_h"+i).value);if(a>=0&&b>0)o.push({over:a,hours:b})}return o.sort((x,y)=>x.over-y.over)}
 function histHtml(a,uid){
-  return'<div class="card"><h2>سجل الصرف المحفوظ</h2><div class="row noprint">'+(can("export")?'<button class="sec" data-a="hxu" data-id="'+uid+'">تصدير Excel</button>':"")+'<button class="sec" data-a="hpu" data-id="'+uid+'">طباعة</button></div>'+((a||[]).length?a.map(x=>'<details class="it" style="padding:8px 0"><summary style="cursor:pointer">'+n2(x.amount)+" <small>| "+(x.kind=="cycle"?"دورة "+(x.from_date||"البداية")+" إلى "+x.to_date:"شهر "+String(x.month).slice(0,7))+" | "+dt(x.paid_at)+"</small>"+(x.voided_at?' <span class="tag" style="background:var(--rd);color:#fff">ملغي</span>':"")+"</summary>"+(x.snapshot?slip(x.snapshot,true):'<p class="msg">لا توجد تفاصيل محفوظة لهذه العملية (سُجلت قبل تفعيل الحفظ).</p>')+((x.adjustments||[]).length?'<div class="card"><h2>المكافآت والخصومات والسلف</h2>'+x.adjustments.map(y=>'<div class="it" style="display:flex;justify-content:space-between"><small>'+(AK[y.kind]||y.kind)+(y.note?" | "+esc(y.note):"")+"</small><span>"+n2(y.amount)+"</span></div>").join("")+"</div>":"")+'<p class="msg">صرف بواسطة: '+esc(x.paid_by_name||"-")+(x.note?" | "+esc(x.note):"")+(x.voided_at?" | أُلغي في "+dt(x.voided_at):"")+"</p></details>").join(""):'<p class="msg">لا توجد عمليات صرف محفوظة بعد.</p>')+"</div>"
+  return'<div class="card"><h2>سجل الصرف المحفوظ</h2><div class="row noprint">'+(can("export")?'<button class="sec" data-a="hxu" data-id="'+uid+'">تصدير Excel</button>':"")+'<button class="sec" data-a="hpu" data-id="'+uid+'">طباعة</button></div>'+((a||[]).length?a.map(x=>'<details class="it" style="padding:8px 0"><summary style="cursor:pointer">'+n2(x.amount)+" <small>| "+(x.kind=="cycle"?"دورة "+(x.from_date||"البداية")+" إلى "+x.to_date:"شهر "+String(x.month).slice(0,7))+" | "+dt(x.paid_at)+"</small>"+(x.voided_at?' <span class="tag" style="background:var(--rd);color:#fff">ملغي</span>':"")+"</summary>"+(x.snapshot?slip(x.snapshot,true):'<p class="msg">لا توجد تفاصيل محفوظة لهذه العملية (سُجلت قبل تفعيل الحفظ).</p>')+((x.adjustments||[]).length?'<div class="card"><h2>المكافآت والخصومات والسلف</h2>'+x.adjustments.map(y=>'<div class="it" style="display:flex;justify-content:space-between"><small>'+(AK[y.kind]||y.kind)+(y.note?" | "+esc(y.note):"")+"</small><span>"+n2(y.amount)+"</span></div>").join("")+"</div>":"")+(can("export")?'<button class="sec" data-a="hx1" data-id="'+x.id+'" style="width:100%;margin-top:6px">تصدير تفاصيل هذا الصرف Excel</button>':"")+'<p class="msg">صرف بواسطة: '+esc(x.paid_by_name||"-")+(x.note?" | "+esc(x.note):"")+(x.voided_at?" | أُلغي في "+dt(x.voided_at):"")+"</p></details>").join(""):'<p class="msg">لا توجد عمليات صرف محفوظة بعد.</p>')+"</div>"
 }
 const histRow=x=>{const s=x.snapshot||{},v=k=>n2(s[k]),ded=n2(v("r_late_ded")+v("r_late_rule_ded")+v("r_abs_ded")+v("r_ded")+v("r_adv"));return{"الموظف":x.user_name||"","النوع":x.kind=="cycle"?"دورة صرف":"شهري","من":x.from_date||"","إلى":x.to_date||"","أيام الحضور":s.r_days==null?"":s.r_days,"ساعات الحضور":s.r_work_min==null?"":hr(s.r_work_min),"ساعات إضافية":s.r_ot_min==null?"":hr(s.r_ot_min),"إجمالي سعر الساعات / الأساسي":v("r_base_pay"),"إجمالي الأوفر تايم":v("r_ot_pay"),"عمولة التوصيل":v("r_comm"),"إجمالي المكافآت":v("r_bonus"),"إجمالي الخصومات":ded,"صافي المرتب المصروف":n2(x.amount),"تاريخ الصرف":dt(x.paid_at),"صرف بواسطة":x.paid_by_name||"","الحالة":x.voided_at?"ملغي":"مصروف","ملاحظة":x.note||""}};
 const histKeys=["إجمالي سعر الساعات / الأساسي","إجمالي الأوفر تايم","عمولة التوصيل","إجمالي المكافآت","إجمالي الخصومات","صافي المرتب المصروف"];
 function histTotal(rows,label){const t={"الموظف":label||"الإجمالي (بدون الملغي)"};histKeys.forEach(k=>t[k]=n2(rows.filter(x=>x["الحالة"]=="مصروف").reduce((a,x)=>a+(+x[k]||0),0)));return t}
 function histXls(rows,file,sheet){const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};const ws=XLSX.utils.json_to_sheet(rows,{header:Object.keys(rows[0])});ws["!cols"]=Object.keys(rows[0]).map(k=>({wch:Math.max(11,k.length+3)}));XLSX.utils.book_append_sheet(wb,ws,sheet);XLSX.writeFile(wb,file)}
+function histDetail(x){
+  const s=x.snapshot||{},v=k=>n2(s[k]),A=[],adj=Array.isArray(x.adjustments)?x.adjustments:[],al=k=>adj.filter(y=>y.kind==k);
+  const lines=(k,lb)=>al(k).forEach(y=>A.push(["      - "+(y.note?y.note:lb),"",n2(y.amount)]));
+  A.push(["سجل صرف راتب"]);
+  A.push(["الموظف",x.user_name||""]);
+  A.push(["النوع",x.kind=="cycle"?"دورة صرف":"راتب شهري"]);
+  A.push(["الفترة",(x.from_date||"البداية")+" إلى "+(x.to_date||"")]);
+  A.push(["تاريخ الصرف",dt(x.paid_at)]);
+  A.push(["صرف بواسطة",x.paid_by_name||""]);
+  A.push(["الحالة",x.voided_at?"ملغي (تم التراجع في "+dt(x.voided_at)+")":"مصروف"]);
+  if(x.note)A.push(["ملاحظة",x.note]);
+  A.push([]);
+  if(!x.snapshot){
+    A.push(["لا توجد تفاصيل محفوظة لهذه العملية (سُجلت قبل تفعيل الحفظ)"]);
+    adj.length&&A.push(["البند","التفاصيل","المبلغ"]);
+    lines("bonus","مكافأة");lines("deduction","خصم");lines("advance","سلفة");
+    A.push(["صافي المرتب المصروف","",n2(x.amount)]);return A
+  }
+  const hl=s.r_pay_type=="hourly",pc=s.r_cycle=="payout";
+  const earn=n2(+s.r_base_pay+ +s.r_ot_pay+ +s.r_comm+ +s.r_bonus),ded=n2(+s.r_late_ded+ +s.r_late_rule_ded+ +s.r_abs_ded+ +s.r_ded+ +s.r_adv);
+  A.push(["البند","التفاصيل","المبلغ"]);
+  A.push(["بيانات الحضور"]);
+  A.push(["أيام الحضور",s.r_days+(hl||pc?"":" من "+s.r_work_days),""]);
+  A.push(["ساعات الحضور",fm(s.r_work_min),""]);
+  A.push(["ساعات الأوفر تايم",fm(s.r_ot_min),""]);
+  A.push(["دقائق التأخير",fm(s.r_late_min),""]);
+  A.push(["عدد التوصيلات",s.r_delivered||0,""]);
+  A.push([]);
+  A.push(["الاستحقاقات"]);
+  A.push(hl?["أجر الساعات",fm((+s.r_work_min||0)-(+s.r_ot_min||0))+" × "+n2(s.r_hourly)+" للساعة",v("r_base_pay")]:["الراتب الأساسي","",v("r_base_pay")]);
+  A.push(["الأوفر تايم",fm(s.r_ot_min)+" × "+n2(s.r_ot_rate)+" للساعة",v("r_ot_pay")]);
+  A.push(["عمولة التوصيل",(s.r_delivered||0)+" × "+n2(s.r_comm_rate),v("r_comm")]);
+  A.push(["المكافآت","",v("r_bonus")]);lines("bonus","مكافأة");
+  A.push(["إجمالي الاستحقاقات","",earn]);
+  A.push([]);
+  A.push(["الخصومات"]);
+  A.push(["خصم التأخير",fm(s.r_late_min)+" × "+n2(s.r_late_rate)+" للدقيقة",v("r_late_ded")]);
+  if(+s.r_late_hours>0)A.push(["خصم ساعات التأخير",n2(s.r_late_hours)+" ساعة × "+n2(s.r_hour_value),v("r_late_rule_ded")]);
+  if(!hl&&!pc)A.push(["خصم الغياب",(s.r_absent||0)+" يوم × "+n2(s.r_abs_rate),v("r_abs_ded")]);
+  A.push(["خصومات","",v("r_ded")]);lines("deduction","خصم");
+  A.push(["سلف","",v("r_adv")]);lines("advance","سلفة");
+  A.push(["إجمالي الخصومات","",ded]);
+  A.push([]);
+  A.push(["صافي المرتب المصروف","",n2(x.amount)]);
+  return A
+}
+function detXls(list,file){
+  if(!list.length)return toast("لا توجد عمليات صرف للتصدير");
+  const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
+  const rows=list.map(histRow);rows.push(histTotal(rows));
+  const w0=XLSX.utils.json_to_sheet(rows,{header:Object.keys(rows[0])});w0["!cols"]=Object.keys(rows[0]).map(k=>({wch:Math.max(11,k.length+3)}));
+  XLSX.utils.book_append_sheet(wb,w0,"الملخص");
+  list.slice(0,60).forEach((x,i)=>{
+    const nm=((i+1)+"-"+String(x.user_name||"").slice(0,14)+"-"+String(x.kind=="cycle"?x.to_date:x.month).slice(0,10)).replace(/[\[\]:*?\/\\]/g,"").slice(0,31);
+    const w=XLSX.utils.aoa_to_sheet(histDetail(x));w["!cols"]=[{wch:30},{wch:36},{wch:14}];
+    XLSX.utils.book_append_sheet(wb,w,nm)
+  });
+  if(list.length>60){const b=[];list.slice(60).forEach(x=>{histDetail(x).forEach(r=>b.push(r));b.push([]);b.push(["==============================="]);b.push([])});const w=XLSX.utils.aoa_to_sheet(b);w["!cols"]=[{wch:30},{wch:36},{wch:14}];XLSX.utils.book_append_sheet(wb,w,"باقي التفاصيل")}
+  XLSX.writeFile(wb,file)
+}
 async function exportHist(){
   if(!can("export"))return toast("ليس لديك صلاحية التصدير");
   const {data,error}=await sb.from("pay_history").select("*").eq("month",mo()).order("id");
   if(error)return toast(error.message);
-  const rows=(data||[]).map(histRow);
-  if(!rows.length)return toast("لا توجد عمليات صرف محفوظة في الشهر ده");
-  rows.push(histTotal(rows));histXls(rows,"pay-history-"+PY.m+".xlsx","سجل الصرف")
+  if(!(data||[]).length)return toast("لا توجد عمليات صرف محفوظة في الشهر ده");
+  detXls(data,"pay-history-"+PY.m+".xlsx")
 }
 async function userHist(uid){
   const {data,error}=await sb.from("pay_history").select("*").eq("user_id",uid).order("id",{ascending:false}).limit(2000);
@@ -472,8 +531,7 @@ async function userHist(uid){
 async function exportHistUser(uid){
   if(!can("export"))return toast("ليس لديك صلاحية التصدير");
   const d=await userHist(uid);if(!d)return;
-  const rows=d.map(histRow);const nm=d[0].user_name||"employee";
-  rows.push(histTotal(rows,"الإجمالي (بدون الملغي)"));histXls(rows,"سجل-صرف-"+nm+".xlsx","سجل الصرف")
+  detXls(d,"سجل-صرف-"+(d[0].user_name||"employee")+".xlsx")
 }
 async function printHistUser(uid){
   const d=await userHist(uid);if(!d)return;
@@ -705,6 +763,7 @@ document.addEventListener("click",async ev=>{
   else if(a=="esave"){const nn=$("en2").value.trim();if(!nn)return toast("اكتب الاسم");const {error}=await sb.from("profiles").update({full_name:nn,phone:$("eph2").value.trim()||null}).eq("id",t.dataset.id);toast(error?error.message:"تم حفظ الاسم");render()}
   else if(a=="phx")exportHist();
   else if(a=="hxu")exportHistUser(t.dataset.id);
+  else if(a=="hx1"){if(!can("export"))return toast("ليس لديك صلاحية التصدير");const {data,error}=await sb.from("pay_history").select("*").eq("id",t.dataset.id).maybeSingle();if(error||!data)return toast(error?error.message:"السجل غير موجود");detXls([data],"صرف-"+(data.user_name||"")+"-"+String(data.kind=="cycle"?data.to_date:data.month).slice(0,10)+".xlsx")}
   else if(a=="hpu")printHistUser(t.dataset.id);
   else if(a=="setun"){const un=$("un2").value.trim().toLowerCase();if(!/^[a-z0-9._-]{3,}$/.test(un))return toast("اسم المستخدم حروف إنجليزية وأرقام فقط، 3 على الأقل");const {error}=await sb.rpc("admin_set_username",{p_user:t.dataset.id,p_username:un});toast(error?error.message:"تم تغيير اسم المستخدم");render()}
   else if(a=="setpw"){const pw=$("np2").value;if(pw.length<6)return toast("كلمة السر 6 أحرف على الأقل");const {error}=await sb.rpc("admin_set_password",{p_user:t.dataset.id,p_password:pw});toast(error?error.message:"تم تغيير كلمة السر");if(!error)$("np2").value=""}
