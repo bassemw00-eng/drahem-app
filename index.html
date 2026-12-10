@@ -423,9 +423,28 @@ const hr=m=>Math.round((+m||0)/60*100)/100;
 function slip(r,hist){
   const cur=PY.m==new Date().toLocaleDateString("sv-SE",{timeZone:"Africa/Cairo"}).slice(0,7),hl=r.r_pay_type=="hourly",pc=r.r_cycle=="payout";
   const row=(k,v,c)=>'<div class="it" style="display:flex;justify-content:space-between;gap:10px"><small>'+k+"</small><span"+(c?' class="'+c+'"':"")+">"+v+"</span></div>";
-  const dedT=n2(+r.r_late_ded+ +r.r_late_rule_ded+ +r.r_abs_ded+ +r.r_ded+ +r.r_adv);
-  const sumHtml='<div style="background:rgba(127,127,127,.12);border-radius:10px;padding:6px 10px;margin:6px 0 12px">'+row(hl?"إجمالي سعر الساعات":"الراتب الأساسي المستحق",n2(r.r_base_pay))+row("إجمالي الأوفر تايم","+"+n2(r.r_ot_pay),"ot")+(+r.r_comm>0?row("عمولة التوصيل","+"+n2(r.r_comm)):"")+row("إجمالي المكافآت","+"+n2(r.r_bonus))+row("إجمالي الخصومات","-"+dedT,"late")+row("<b>صافي المرتب</b>",'<b style="font-size:18px">'+n2(r.r_net)+"</b>")+"</div>";
-  return'<div class="card"><h2>'+esc(r.r_name)+" "+(r.r_paid_at?'<span class="tag">تم الصرف</span>':'<span class="tag">لم يُصرف</span>')+"</h2>"+sumHtml+row("نوع الحساب",hl?"بالساعة":"شهري")+(pc?row("الدورة","من "+(r.r_from||"البداية")+" إلى "+r.r_to+(hist?"":" (مفتوحة)")):"")+(hl?row("أجر الساعات ("+fm(r.r_work_min-r.r_ot_min)+" × "+n2(r.r_hourly)+" للساعة)",n2(r.r_base_pay)):row("الراتب الأساسي",n2(r.r_base_pay)))+row("أيام الحضور",r.r_days+(hl||pc?"":" من "+r.r_work_days))+row("ساعات الحضور",fm(r.r_work_min))+row("أوفر تايم ("+fm(r.r_ot_min)+" × "+n2(r.r_ot_rate)+" للساعة)","+"+n2(r.r_ot_pay),"ot")+row("عمولة التوصيل ("+r.r_delivered+" × "+n2(r.r_comm_rate)+")","+"+n2(r.r_comm))+row("مكافآت","+"+n2(r.r_bonus))+row("خصم التأخير ("+fm(r.r_late_min)+" × "+n2(r.r_late_rate)+" للدقيقة)","-"+n2(r.r_late_ded),"late")+(+r.r_late_hours>0?row("خصم ساعات التأخير ("+n2(r.r_late_hours)+" ساعة × "+n2(r.r_hour_value)+")","-"+n2(r.r_late_rule_ded),"late"):"")+(hl||pc?"":row("خصم الغياب ("+r.r_absent+" يوم × "+n2(r.r_abs_rate)+")","-"+n2(r.r_abs_ded),"late"))+row("خصومات","-"+n2(r.r_ded),"late")+row("سلف","-"+n2(r.r_adv),"late")+row("<b>الصافي المستحق</b>","<b>"+n2(r.r_net)+"</b>")+(cur&&!hist&&!hl&&!pc?'<p class="msg">الشهر الحالي لم ينتهِ: خصم الغياب يُحسب بعد انتهاء الشهر فقط.</p>':"")+"</div>"
+  const box=h=>'<div style="background:rgba(127,127,127,.12);border-radius:10px;padding:6px 10px;margin:8px 0">'+h+"</div>";
+  const bm=Math.max(0,(+r.r_work_min||0)-(+r.r_ot_min||0)),sub=n2(+r.r_base_pay+ +r.r_ot_pay+ +r.r_comm),dedT=n2(+r.r_late_ded+ +r.r_late_rule_ded+ +r.r_abs_ded+ +r.r_ded+ +r.r_adv);
+  return'<div class="card"><h2>'+esc(r.r_name)+" "+(r.r_paid_at?'<span class="tag">تم الصرف</span>':'<span class="tag">لم يُصرف</span>')+"</h2>"
+   +row("نوع الحساب",hl?"بالساعة":"شهري")+(pc?row("الدورة","من "+(r.r_from||"البداية")+" إلى "+r.r_to+(hist?"":" (مفتوحة)")):"")
+   +row("أيام الحضور",r.r_days+(hl||pc?"":" من "+r.r_work_days))
+   +'<h3 style="margin:12px 0 2px">الأساسي والأوفر تايم</h3>'
+   +row("إجمالي الساعات الأساسية",fm(bm))
+   +row(hl?"سعر الساعات الأساسية ("+n2(r.r_hourly)+" للساعة)":"الراتب الأساسي (شهري)",n2(r.r_base_pay))
+   +row("إجمالي ساعات الأوفر تايم",fm(r.r_ot_min))
+   +row("سعر الأوفر تايم ("+n2(r.r_ot_rate)+" للساعة)","+"+n2(r.r_ot_pay),"ot")
+   +(+r.r_comm>0||+r.r_delivered>0?row("عمولة التوصيل ("+r.r_delivered+" × "+n2(r.r_comm_rate)+")","+"+n2(r.r_comm)):"")
+   +box(row("<b>الإجمالي قبل الإضافات والخصومات</b>","<b>"+sub+"</b>"))
+   +'<h3 style="margin:12px 0 2px">باقي التفاصيل</h3>'
+   +row("ساعات الحضور الكلية",fm(r.r_work_min))
+   +row("مكافآت وإضافات","+"+n2(r.r_bonus))
+   +row("خصم التأخير ("+fm(r.r_late_min)+" × "+n2(r.r_late_rate)+" للدقيقة)","-"+n2(r.r_late_ded),"late")
+   +(+r.r_late_hours>0?row("خصم ساعات التأخير ("+n2(r.r_late_hours)+" ساعة × "+n2(r.r_hour_value)+")","-"+n2(r.r_late_rule_ded),"late"):"")
+   +(hl||pc?"":row("خصم الغياب ("+r.r_absent+" يوم × "+n2(r.r_abs_rate)+")","-"+n2(r.r_abs_ded),"late"))
+   +row("خصومات","-"+n2(r.r_ded),"late")+row("سلف","-"+n2(r.r_adv),"late")
+   +row("إجمالي الإضافات","+"+n2(r.r_bonus))+row("إجمالي الخصومات","-"+dedT,"late")
+   +box(row("<b>الصافي بعد الإضافات والخصومات</b>",'<b style="font-size:18px">'+n2(r.r_net)+"</b>"))
+   +(cur&&!hist&&!hl&&!pc?'<p class="msg">الشهر الحالي لم ينتهِ: خصم الغياب يُحسب بعد انتهاء الشهر فقط.</p>':"")+"</div>"
 }
 async function vPay(){
   const d=mo(),mgr=can("payroll");
@@ -466,8 +485,8 @@ function readLateRules(){const o=[];for(let i=0;i<3;i++){const a=parseInt($("lr_
 function histHtml(a,uid){
   return'<div class="card"><h2>سجل الصرف المحفوظ</h2><div class="row noprint">'+(can("export")?'<button class="sec" data-a="hxu" data-id="'+uid+'">تصدير Excel</button>':"")+'<button class="sec" data-a="hpu" data-id="'+uid+'">طباعة</button></div>'+((a||[]).length?a.map(x=>'<details class="it" style="padding:8px 0"><summary style="cursor:pointer">'+n2(x.amount)+" <small>| "+(x.kind=="cycle"?"دورة "+(x.from_date||"البداية")+" إلى "+x.to_date:"شهر "+String(x.month).slice(0,7))+" | "+dt(x.paid_at)+"</small>"+(x.voided_at?' <span class="tag" style="background:var(--rd);color:#fff">ملغي</span>':"")+"</summary>"+(x.snapshot?slip(x.snapshot,true):'<p class="msg">لا توجد تفاصيل محفوظة لهذه العملية (سُجلت قبل تفعيل الحفظ).</p>')+((x.adjustments||[]).length?'<div class="card"><h2>المكافآت والخصومات والسلف</h2>'+x.adjustments.map(y=>'<div class="it" style="display:flex;justify-content:space-between"><small>'+(AK[y.kind]||y.kind)+(y.note?" | "+esc(y.note):"")+"</small><span>"+n2(y.amount)+"</span></div>").join("")+"</div>":"")+(can("export")?'<button class="sec" data-a="hx1" data-id="'+x.id+'" style="width:100%;margin-top:6px">تصدير تفاصيل هذا الصرف Excel</button>':"")+'<p class="msg">صرف بواسطة: '+esc(x.paid_by_name||"-")+(x.note?" | "+esc(x.note):"")+(x.voided_at?" | أُلغي في "+dt(x.voided_at):"")+"</p></details>").join(""):'<p class="msg">لا توجد عمليات صرف محفوظة بعد.</p>')+"</div>"
 }
-const histRow=x=>{const s=x.snapshot||{},v=k=>n2(s[k]),ded=n2(v("r_late_ded")+v("r_late_rule_ded")+v("r_abs_ded")+v("r_ded")+v("r_adv"));return{"الموظف":x.user_name||"","النوع":x.kind=="cycle"?"دورة صرف":"شهري","من":x.from_date||"","إلى":x.to_date||"","أيام الحضور":s.r_days==null?"":s.r_days,"ساعات الحضور":s.r_work_min==null?"":hr(s.r_work_min),"ساعات إضافية":s.r_ot_min==null?"":hr(s.r_ot_min),"إجمالي سعر الساعات / الأساسي":v("r_base_pay"),"إجمالي الأوفر تايم":v("r_ot_pay"),"عمولة التوصيل":v("r_comm"),"إجمالي المكافآت":v("r_bonus"),"إجمالي الخصومات":ded,"صافي المرتب المصروف":n2(x.amount),"تاريخ الصرف":dt(x.paid_at),"صرف بواسطة":x.paid_by_name||"","الحالة":x.voided_at?"ملغي":"مصروف","ملاحظة":x.note||""}};
-const histKeys=["إجمالي سعر الساعات / الأساسي","إجمالي الأوفر تايم","عمولة التوصيل","إجمالي المكافآت","إجمالي الخصومات","صافي المرتب المصروف"];
+const histRow=x=>{const s=x.snapshot||{},v=k=>n2(s[k]),ded=n2(v("r_late_ded")+v("r_late_rule_ded")+v("r_abs_ded")+v("r_ded")+v("r_adv")),sub=n2(v("r_base_pay")+v("r_ot_pay")+v("r_comm")),has=x.snapshot!=null;return{"الموظف":x.user_name||"","النوع":x.kind=="cycle"?"دورة صرف":"شهري","من":x.from_date||"","إلى":x.to_date||"","أيام الحضور":s.r_days==null?"":s.r_days,"إجمالي الساعات الأساسية":has?hr(Math.max(0,(+s.r_work_min||0)-(+s.r_ot_min||0))):"","سعر الساعات الأساسية":v("r_base_pay"),"إجمالي ساعات الأوفر تايم":has?hr(s.r_ot_min):"","سعر الأوفر تايم":v("r_ot_pay"),"عمولة التوصيل":v("r_comm"),"الإجمالي قبل الإضافات والخصومات":sub,"إجمالي المكافآت (الإضافات)":v("r_bonus"),"إجمالي الخصومات":ded,"الصافي بعد الإضافات والخصومات":n2(x.amount),"تاريخ الصرف":dt(x.paid_at),"صرف بواسطة":x.paid_by_name||"","الحالة":x.voided_at?"ملغي":"مصروف","ملاحظة":x.note||""}};
+const histKeys=["سعر الساعات الأساسية","سعر الأوفر تايم","عمولة التوصيل","الإجمالي قبل الإضافات والخصومات","إجمالي المكافآت (الإضافات)","إجمالي الخصومات","الصافي بعد الإضافات والخصومات"];
 function histTotal(rows,label){const t={"الموظف":label||"الإجمالي (بدون الملغي)"};histKeys.forEach(k=>t[k]=n2(rows.filter(x=>x["الحالة"]=="مصروف").reduce((a,x)=>a+(+x[k]||0),0)));return t}
 function histXls(rows,file,sheet){const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};const ws=XLSX.utils.json_to_sheet(rows,{header:Object.keys(rows[0])});ws["!cols"]=Object.keys(rows[0]).map(k=>({wch:Math.max(11,k.length+3)}));XLSX.utils.book_append_sheet(wb,ws,sheet);XLSX.writeFile(wb,file)}
 function histDetail(x){
@@ -486,34 +505,34 @@ function histDetail(x){
     A.push(["لا توجد تفاصيل محفوظة لهذه العملية (سُجلت قبل تفعيل الحفظ)"]);
     adj.length&&A.push(["البند","التفاصيل","المبلغ"]);
     lines("bonus","مكافأة");lines("deduction","خصم");lines("advance","سلفة");
-    A.push(["صافي المرتب المصروف","",n2(x.amount)]);return A
+    A.push(["الصافي بعد الإضافات والخصومات","",n2(x.amount)]);return A
   }
-  const hl=s.r_pay_type=="hourly",pc=s.r_cycle=="payout";
-  const earn=n2(+s.r_base_pay+ +s.r_ot_pay+ +s.r_comm+ +s.r_bonus),ded=n2(+s.r_late_ded+ +s.r_late_rule_ded+ +s.r_abs_ded+ +s.r_ded+ +s.r_adv);
+  const hl=s.r_pay_type=="hourly",pc=s.r_cycle=="payout",bm=Math.max(0,(+s.r_work_min||0)-(+s.r_ot_min||0));
+  const sub=n2(+s.r_base_pay+ +s.r_ot_pay+ +s.r_comm),ded=n2(+s.r_late_ded+ +s.r_late_rule_ded+ +s.r_abs_ded+ +s.r_ded+ +s.r_adv);
   A.push(["البند","التفاصيل","المبلغ"]);
-  A.push(["بيانات الحضور"]);
+  A.push(["الأساسي والأوفر تايم"]);
+  A.push(["إجمالي الساعات الأساسية",fm(bm)+" ("+hr(bm)+" ساعة)",""]);
+  A.push(hl?["سعر الساعات الأساسية",n2(s.r_hourly)+" للساعة",v("r_base_pay")]:["الراتب الأساسي","شهري",v("r_base_pay")]);
+  A.push(["إجمالي ساعات الأوفر تايم",fm(s.r_ot_min)+" ("+hr(s.r_ot_min)+" ساعة)",""]);
+  A.push(["سعر الأوفر تايم",n2(s.r_ot_rate)+" للساعة",v("r_ot_pay")]);
+  if(+s.r_comm>0||+s.r_delivered>0)A.push(["عمولة التوصيل",(s.r_delivered||0)+" × "+n2(s.r_comm_rate),v("r_comm")]);
+  A.push(["الإجمالي قبل الإضافات والخصومات","",sub]);
+  A.push([]);
+  A.push(["باقي التفاصيل"]);
   A.push(["أيام الحضور",s.r_days+(hl||pc?"":" من "+s.r_work_days),""]);
-  A.push(["ساعات الحضور",fm(s.r_work_min),""]);
-  A.push(["ساعات الأوفر تايم",fm(s.r_ot_min),""]);
+  A.push(["ساعات الحضور الكلية",fm(s.r_work_min),""]);
   A.push(["دقائق التأخير",fm(s.r_late_min),""]);
   A.push(["عدد التوصيلات",s.r_delivered||0,""]);
-  A.push([]);
-  A.push(["الاستحقاقات"]);
-  A.push(hl?["أجر الساعات",fm((+s.r_work_min||0)-(+s.r_ot_min||0))+" × "+n2(s.r_hourly)+" للساعة",v("r_base_pay")]:["الراتب الأساسي","",v("r_base_pay")]);
-  A.push(["الأوفر تايم",fm(s.r_ot_min)+" × "+n2(s.r_ot_rate)+" للساعة",v("r_ot_pay")]);
-  A.push(["عمولة التوصيل",(s.r_delivered||0)+" × "+n2(s.r_comm_rate),v("r_comm")]);
-  A.push(["المكافآت","",v("r_bonus")]);lines("bonus","مكافأة");
-  A.push(["إجمالي الاستحقاقات","",earn]);
-  A.push([]);
-  A.push(["الخصومات"]);
+  A.push(["المكافآت والإضافات","",v("r_bonus")]);lines("bonus","مكافأة");
   A.push(["خصم التأخير",fm(s.r_late_min)+" × "+n2(s.r_late_rate)+" للدقيقة",v("r_late_ded")]);
   if(+s.r_late_hours>0)A.push(["خصم ساعات التأخير",n2(s.r_late_hours)+" ساعة × "+n2(s.r_hour_value),v("r_late_rule_ded")]);
   if(!hl&&!pc)A.push(["خصم الغياب",(s.r_absent||0)+" يوم × "+n2(s.r_abs_rate),v("r_abs_ded")]);
   A.push(["خصومات","",v("r_ded")]);lines("deduction","خصم");
   A.push(["سلف","",v("r_adv")]);lines("advance","سلفة");
+  A.push(["إجمالي الإضافات","",v("r_bonus")]);
   A.push(["إجمالي الخصومات","",ded]);
   A.push([]);
-  A.push(["صافي المرتب المصروف","",n2(x.amount)]);
+  A.push(["الصافي بعد الإضافات والخصومات","",n2(x.amount)]);
   return A
 }
 function detXls(list,file){
@@ -551,7 +570,7 @@ async function exportHistUser(uid){
 async function printHistUser(uid){
   const d=await userHist(uid);if(!d)return;
   const rows=d.map(histRow),tot=histTotal(rows,"الإجمالي");
-  const cols=["تاريخ الصرف","من","إلى","إجمالي سعر الساعات / الأساسي","إجمالي الأوفر تايم","عمولة التوصيل","إجمالي المكافآت","إجمالي الخصومات","صافي المرتب المصروف","الحالة"];
+  const cols=["تاريخ الصرف","من","إلى","سعر الساعات الأساسية","سعر الأوفر تايم","الإجمالي قبل الإضافات والخصومات","إجمالي المكافآت (الإضافات)","إجمالي الخصومات","الصافي بعد الإضافات والخصومات","الحالة"];
   const th=cols.map(c=>"<th>"+c+"</th>").join(""),tr=rows.map(x=>"<tr>"+cols.map(c=>"<td>"+esc(String(x[c]==null?"":x[c]))+"</td>").join("")+"</tr>").join("");
   const tt="<tr><th>"+cols.map((c,i)=>i==0?"الإجمالي":(histKeys.indexOf(c)>-1?String(tot[c]):"")).join("</th><th>")+"</th></tr>";
   const el=document.createElement("div");el.id="prt";
@@ -573,9 +592,9 @@ async function payAdmin(r,d){
 function exportPay(){
   if(!can("export"))return toast("ليس لديك صلاحية التصدير");
   const R2=x=>Math.round((+x||0)*100)/100;
-  const rows=(PY.rows||[]).map(r=>{const hl=r.r_pay_type=="hourly",ded=R2(+r.r_late_ded+ +r.r_late_rule_ded+ +r.r_abs_ded+ +r.r_ded+ +r.r_adv);return{"الموظف":r.r_name,"الدور":ROLES[r.r_role],"الفرع":bn(r.r_branch),"نوع الحساب":hl?"بالساعة":"شهري","الدورة":r.r_cycle=="payout"?"دورة صرف":"شهرية","من":r.r_from||"","إلى":r.r_to||"","الراتب الأساسي":+r.r_base,"سعر الساعة":+r.r_hourly,"أيام الحضور":r.r_days,"ساعات الحضور":hr(r.r_work_min),"دقائق التأخير":+r.r_late_min,"ساعات إضافية":hr(r.r_ot_min),"عدد التوصيلات":+r.r_delivered,"أيام الغياب":r.r_absent,"إجمالي سعر الساعات / الأساسي":R2(r.r_base_pay),"إجمالي الأوفر تايم":R2(r.r_ot_pay),"عمولة التوصيل":R2(r.r_comm),"إجمالي المكافآت":R2(r.r_bonus),"خصم التأخير":R2(r.r_late_ded),"خصم ساعات التأخير":R2(r.r_late_rule_ded),"خصم الغياب":R2(r.r_abs_ded),"خصومات":R2(r.r_ded),"سلف":R2(r.r_adv),"إجمالي الخصومات":ded,"صافي المرتب":R2(r.r_net),"حالة الصرف":r.r_paid_at?"تم الصرف":"لم يُصرف"}});
+  const rows=(PY.rows||[]).map(r=>{const hl=r.r_pay_type=="hourly",bm=Math.max(0,(+r.r_work_min||0)-(+r.r_ot_min||0)),ded=R2(+r.r_late_ded+ +r.r_late_rule_ded+ +r.r_abs_ded+ +r.r_ded+ +r.r_adv),sub=R2(+r.r_base_pay+ +r.r_ot_pay+ +r.r_comm);return{"الموظف":r.r_name,"الدور":ROLES[r.r_role],"الفرع":bn(r.r_branch),"نوع الحساب":hl?"بالساعة":"شهري","الدورة":r.r_cycle=="payout"?"دورة صرف":"شهرية","من":r.r_from||"","إلى":r.r_to||"","أيام الحضور":r.r_days,"أيام الغياب":r.r_absent,"إجمالي الساعات الأساسية":hr(bm),"سعر الساعة":R2(r.r_hourly),"سعر الساعات الأساسية / الراتب":R2(r.r_base_pay),"إجمالي ساعات الأوفر تايم":hr(r.r_ot_min),"سعر ساعة الأوفر تايم":R2(r.r_ot_rate),"سعر الأوفر تايم":R2(r.r_ot_pay),"عدد التوصيلات":+r.r_delivered,"عمولة التوصيل":R2(r.r_comm),"الإجمالي قبل الإضافات والخصومات":sub,"إجمالي المكافآت (الإضافات)":R2(r.r_bonus),"دقائق التأخير":+r.r_late_min,"خصم التأخير":R2(r.r_late_ded),"خصم ساعات التأخير":R2(r.r_late_rule_ded),"خصم الغياب":R2(r.r_abs_ded),"خصومات":R2(r.r_ded),"سلف":R2(r.r_adv),"إجمالي الخصومات":ded,"الصافي بعد الإضافات والخصومات":R2(r.r_net),"حالة الصرف":r.r_paid_at?"تم الصرف":"لم يُصرف"}});
   if(!rows.length)return toast("لا توجد بيانات للتصدير");
-  const keys=["عدد التوصيلات","إجمالي سعر الساعات / الأساسي","إجمالي الأوفر تايم","عمولة التوصيل","إجمالي المكافآت","خصم التأخير","خصم ساعات التأخير","خصم الغياب","خصومات","سلف","إجمالي الخصومات","صافي المرتب"];
+  const keys=["إجمالي الساعات الأساسية","سعر الساعات الأساسية / الراتب","إجمالي ساعات الأوفر تايم","سعر الأوفر تايم","عدد التوصيلات","عمولة التوصيل","الإجمالي قبل الإضافات والخصومات","إجمالي المكافآت (الإضافات)","خصم التأخير","خصم ساعات التأخير","خصم الغياب","خصومات","سلف","إجمالي الخصومات","الصافي بعد الإضافات والخصومات"];
   const t={"الموظف":"الإجمالي"};keys.forEach(k=>t[k]=R2(rows.reduce((a,x)=>a+(+x[k]||0),0)));rows.push(t);
   const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
   const ws=XLSX.utils.json_to_sheet(rows,{header:Object.keys(rows[0])});ws["!cols"]=Object.keys(rows[0]).map(k=>({wch:Math.max(11,k.length+3)}));
