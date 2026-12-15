@@ -66,6 +66,7 @@ const LOGO="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFB
 document.getElementById("hl").src=EMB;
 let DI=null;
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();DI=e;if(typeof me!=="undefined"&&me)render()});
+function nativePlugin(n){try{const K=window.Capacitor;if(K&&K.getPlatform&&K.getPlatform()!=="web"){return(K.Plugins&&K.Plugins[n])||(K.registerPlugin?K.registerPlugin(n):null)}}catch(e){}return null}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 const DID=(()=>{try{let d=localStorage.getItem("did");if(!d){d=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);localStorage.setItem("did",d)}return d}catch(e){return ""}})();
 const URL_="https://tzivcmkzkgpzkhpnudbp.supabase.co",KEY="sb_publishable_tRq9m7SyJQW3vVCfYVQ1Jw_RawfN87s";
@@ -182,7 +183,7 @@ function punch(t){
 const VAPID_PUBLIC="BGU777vManPknmiHLcff9NONeEpcLxTfyHms4OlUOZ1UmYBSGgSD3lZa43AyzoY9q3y477OGfDFs2diUTH02wUM";
 const wa=(ph,t)=>{let d=String(ph||"").replace(/\D/g,"");if(d.indexOf("00")==0)d=d.slice(2);else if(d.charAt(0)=="0")d="20"+d.slice(1);return"https://wa.me/"+d+(t?"?text="+encodeURIComponent(t):"")};
 const u8=b=>{const s=(b+"=".repeat((4-b.length%4)%4)).replace(/-/g,"+").replace(/_/g,"/"),r=atob(s),a=new Uint8Array(r.length);for(let i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a};
-const NPN=(()=>{try{const K=window.Capacitor;if(K&&K.getPlatform&&K.getPlatform()!=="web")return K.registerPlugin("PushNotifications")}catch(e){}return null})();
+const NPN=nativePlugin("PushNotifications");
 let FCMT=null,NPL=false,NPR=null;
 async function nativeReg(ask){
   if(!NPL){NPL=true;
@@ -204,7 +205,7 @@ async function pushSave(sub){const j=sub.toJSON();return sb.rpc("save_push",{p_e
 async function pushOn(){
   try{
     if(NPN){const r=await nativeReg(true);return toast(r=="on"?"تم تفعيل الإشعارات على هذا الجهاز":r=="denied"?"فعّل إذن الإشعارات للتطبيق من إعدادات الموبايل":"تعذر تفعيل الإشعارات")}
-    if(!("serviceWorker" in navigator)||!("PushManager" in window))return toast("هذا المتصفح لا يدعم الإشعارات ["+(window.Capacitor?"cap:"+(Capacitor.getPlatform?Capacitor.getPlatform():"?"):"nocap")+"]");
+    if(!("serviceWorker" in navigator)||!("PushManager" in window))return toast("هذا المتصفح لا يدعم الإشعارات ["+(window.Capacitor?"cap:"+(Capacitor.getPlatform?Capacitor.getPlatform():"?")+":"+Object.keys(Capacitor.Plugins||{}).join(","):"nocap")+"]");
     const perm=await Notification.requestPermission();if(perm!="granted")return toast("لازم تسمح بالإشعارات لهذا الموقع");
     const reg=await navigator.serviceWorker.ready;
     let sub=await reg.pushManager.getSubscription();
@@ -372,7 +373,7 @@ async function vOrd(){return(me.role=="courier"||!can("orders"))?vOrdCour():vOrd
 let MP=null,MM={},MC=null,MT=null,MD=[],WID=null,WL=null,LS=0,LP=null;
 const dist=(a,b,c,d)=>{const R=6371000,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
 async function wl(){try{if("wakeLock" in navigator&&!WL){WL=await navigator.wakeLock.request("screen");WL.addEventListener("release",()=>{WL=null})}}catch(e){}}
-const NBG=(()=>{try{const K=window.Capacitor;if(K&&K.getPlatform&&K.getPlatform()!=="web")return K.registerPlugin("BackgroundGeolocation")}catch(e){}return null})();
+const NBG=nativePlugin("BackgroundGeolocation");
 function onLoc(lat,lng,acc){
   const n=Date.now();
   if(LP&&n-LS<20000)return;
