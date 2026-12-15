@@ -1,0 +1,58 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/apk.yml']
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      SITE: https://bassemw00-eng.github.io/drahem-app/
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Create project
+        run: |
+          mkdir app && cd app
+          npm init -y
+          npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8
+          mkdir www
+          echo "<meta charset=utf-8><body dir=rtl style='text-align:center;padding-top:40vh'>لا يوجد اتصال بالإنترنت<br><br><a href='$SITE'>إعادة المحاولة</a>" > www/offline.html
+          cp www/offline.html www/index.html
+          cat > capacitor.config.json <<JSON
+          {
+            "appId": "com.drahem.pharmacies",
+            "appName": "صيدليات دراهم",
+            "webDir": "www",
+            "server": { "url": "$SITE", "errorPath": "offline.html" }
+          }
+          JSON
+          npx cap add android
+      - name: Permissions and icon
+        run: |
+          cd app/android/app/src/main
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n</manifest>#' AndroidManifest.xml
+          if curl -fsSL "${SITE}icon-512.png" -o /tmp/i.png || curl -fsSL "${SITE}icon-192.png" -o /tmp/i.png; then
+            rm -rf res/mipmap-anydpi-v26
+            for f in res/mipmap-*/ic_launcher*.png; do
+              size=$(identify -format '%wx%h' "$f")
+              convert /tmp/i.png -resize "$size!" "$f"
+            done
+          fi
+      - name: Build
+        run: |
+          cd app/android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/drahem.apk"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "apk-${{ github.run_number }}" drahem.apk --repo "$GITHUB_REPOSITORY" --title "صيدليات دراهم ${{ github.run_number }}" --notes "APK"
