@@ -182,7 +182,20 @@ function punch(t){
 const VAPID_PUBLIC="BGU777vManPknmiHLcff9NONeEpcLxTfyHms4OlUOZ1UmYBSGgSD3lZa43AyzoY9q3y477OGfDFs2diUTH02wUM";
 const wa=(ph,t)=>{let d=String(ph||"").replace(/\D/g,"");if(d.indexOf("00")==0)d=d.slice(2);else if(d.charAt(0)=="0")d="20"+d.slice(1);return"https://wa.me/"+d+(t?"?text="+encodeURIComponent(t):"")};
 const u8=b=>{const s=(b+"=".repeat((4-b.length%4)%4)).replace(/-/g,"+").replace(/_/g,"/"),r=atob(s),a=new Uint8Array(r.length);for(let i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a};
+const NPN=(()=>{try{const K=window.Capacitor;if(K&&K.isNativePlatform&&K.isNativePlatform())return K.registerPlugin("PushNotifications")}catch(e){}return null})();
+let FCMT=null,NPL=false,NPR=null;
+async function nativeReg(ask){
+  if(!NPL){NPL=true;
+    NPN.addListener("registration",async t=>{FCMT=t.value;await sb.rpc("save_push",{p_endpoint:"fcm:"+t.value,p_p256dh:"fcm",p_auth:"fcm"});if(NPR){NPR("on");NPR=null}});
+    NPN.addListener("registrationError",()=>{if(NPR){NPR("error");NPR=null}})
+  }
+  let st=(await NPN.checkPermissions()).receive;
+  if(st!=="granted"){if(!ask)return"off";st=(await NPN.requestPermissions()).receive}
+  if(st!=="granted")return"denied";
+  return new Promise(res=>{NPR=res;setTimeout(()=>{if(NPR){NPR("error");NPR=null}},15000);NPN.register()})
+}
 async function pushState(){
+  if(NPN){try{const st=(await NPN.checkPermissions()).receive;return st==="granted"?"on":st==="denied"?"denied":"off"}catch(e){return"off"}}
   if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))return"unsupported";
   if(Notification.permission=="denied")return"denied";
   try{const reg=await Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(()=>r(null),2500))]);if(!reg)return"off";const sub=await reg.pushManager.getSubscription();return sub&&Notification.permission=="granted"?"on":"off"}catch(e){return"off"}
@@ -190,6 +203,7 @@ async function pushState(){
 async function pushSave(sub){const j=sub.toJSON();return sb.rpc("save_push",{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth})}
 async function pushOn(){
   try{
+    if(NPN){const r=await nativeReg(true);return toast(r=="on"?"تم تفعيل الإشعارات على هذا الجهاز":r=="denied"?"فعّل إذن الإشعارات للتطبيق من إعدادات الموبايل":"تعذر تفعيل الإشعارات")}
     if(!("serviceWorker" in navigator)||!("PushManager" in window))return toast("هذا المتصفح لا يدعم الإشعارات");
     const perm=await Notification.requestPermission();if(perm!="granted")return toast("لازم تسمح بالإشعارات لهذا الموقع");
     const reg=await navigator.serviceWorker.ready;
@@ -198,8 +212,8 @@ async function pushOn(){
     const {error}=await pushSave(sub);toast(error?error.message:"تم تفعيل الإشعارات على هذا الجهاز")
   }catch(e){toast("تعذر تفعيل الإشعارات: "+e.message)}
 }
-async function pushSync(){try{if(!("PushManager" in window)||Notification.permission!="granted")return;const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID_PUBLIC)});await pushSave(sub)}catch(e){}}
-async function pushOff(){try{const reg=await navigator.serviceWorker.getRegistration(),sub=reg&&await reg.pushManager.getSubscription();if(sub){await sb.rpc("drop_push",{p_endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}}
+async function pushSync(){try{if(NPN){await nativeReg(false);return}if(!("PushManager" in window)||Notification.permission!="granted")return;const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID_PUBLIC)});await pushSave(sub)}catch(e){}}
+async function pushOff(){try{if(NPN){if(FCMT)await sb.rpc("drop_push",{p_endpoint:"fcm:"+FCMT});return}const reg=await navigator.serviceWorker.getRegistration(),sub=reg&&await reg.pushManager.getSubscription();if(sub){await sb.rpc("drop_push",{p_endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}}
 async function updPushBar(){
   const b=$("pushbar");if(!b)return;
   if(!me){b.style.display="none";return}
