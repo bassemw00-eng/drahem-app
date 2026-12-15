@@ -11,6 +11,7 @@ jobs:
     env:
       SITE: https://bassemw00-eng.github.io/drahem-app/
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -22,7 +23,7 @@ jobs:
         run: |
           mkdir app && cd app
           npm init -y
-          npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capgo/background-geolocation@8
+          npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capgo/background-geolocation@8 @capacitor/push-notifications@8
           mkdir www
           echo "<meta charset=utf-8><body dir=rtl style='text-align:center;padding-top:40vh'>لا يوجد اتصال بالإنترنت<br><br><a href='$SITE'>إعادة المحاولة</a>" > www/offline.html
           cp www/offline.html www/index.html
@@ -37,6 +38,7 @@ jobs:
           }
           JSON
           npx cap add android
+          cp "$GITHUB_WORKSPACE/google-services.json" android/app/google-services.json
       - name: Permissions and icon
         continue-on-error: true
         run: |
