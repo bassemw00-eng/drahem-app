@@ -358,18 +358,29 @@ async function vOrd(){return(me.role=="courier"||!can("orders"))?vOrdCour():vOrd
 let MP=null,MM={},MC=null,MT=null,MD=[],WID=null,WL=null,LS=0,LP=null;
 const dist=(a,b,c,d)=>{const R=6371000,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
 async function wl(){try{if("wakeLock" in navigator&&!WL){WL=await navigator.wakeLock.request("screen");WL.addEventListener("release",()=>{WL=null})}}catch(e){}}
+const NBG=(()=>{try{const K=window.Capacitor;if(K&&K.isNativePlatform&&K.isNativePlatform())return K.registerPlugin("BackgroundGeolocation")}catch(e){}return null})();
+function onLoc(lat,lng,acc){
+  const n=Date.now();
+  if(LP&&n-LS<20000)return;
+  if(LP&&dist(LP[0],LP[1],lat,lng)<40&&n-LS<120000)return;
+  LS=n;LP=[lat,lng];
+  sb.rpc("update_location",{p_lat:lat,p_lng:lng,p_acc:acc}).then(r=>{if(r.error&&r.error.message.indexOf("حضور")>-1)stopTrack()})
+}
 function startTrack(){
-  if(WID!=null||!me||!(me.role=="courier"||me.show_on_map)||!navigator.geolocation)return;
-  WID=navigator.geolocation.watchPosition(p=>{
-    const n=Date.now(),c=p.coords;
-    if(LP&&n-LS<20000)return;
-    if(LP&&dist(LP[0],LP[1],c.latitude,c.longitude)<40&&n-LS<120000)return;
-    LS=n;LP=[c.latitude,c.longitude];
-    sb.rpc("update_location",{p_lat:c.latitude,p_lng:c.longitude,p_acc:c.accuracy}).then(r=>{if(r.error&&r.error.message.indexOf("حضور")>-1)stopTrack()})
-  },()=>{stopTrack()},{enableHighAccuracy:true,maximumAge:10000,timeout:30000});
+  if(WID!=null||!me||!(me.role=="courier"||me.show_on_map))return;
+  if(NBG){
+    WID="native";
+    NBG.start({backgroundTitle:"صيدليات دراهم",backgroundMessage:"مشاركة موقعك أثناء الدوام",requestPermissions:true,stale:false,distanceFilter:20},(l,er)=>{
+      if(er){if(er.code==="NOT_AUTHORIZED")toast("فعّل إذن الموقع للتطبيق من الإعدادات");return}
+      if(l)onLoc(l.latitude,l.longitude,l.accuracy)
+    }).catch(()=>{WID=null});
+    return
+  }
+  if(!navigator.geolocation)return;
+  WID=navigator.geolocation.watchPosition(p=>onLoc(p.coords.latitude,p.coords.longitude,p.coords.accuracy),()=>{stopTrack()},{enableHighAccuracy:true,maximumAge:10000,timeout:30000});
   wl()
 }
-function stopTrack(){if(WID!=null){navigator.geolocation.clearWatch(WID);WID=null}if(WL){WL.release().catch(()=>{});WL=null}LP=null}
+function stopTrack(){if(WID!=null){if(WID==="native"){NBG&&NBG.stop().catch(()=>{})}else navigator.geolocation.clearWatch(WID);WID=null}if(WL){WL.release().catch(()=>{});WL=null}LP=null}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&WID!=null)wl()});
 async function vMap(){
   if(typeof L==="undefined")return'<div class="card"><p class="msg">تعذر تحميل مكتبة الخريطة. تأكد من الاتصال بالإنترنت.</p></div>';
