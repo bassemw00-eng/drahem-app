@@ -22,7 +22,7 @@ jobs:
         run: |
           mkdir app && cd app
           npm init -y
-          npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8
+          npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capgo/background-geolocation@8
           mkdir www
           echo "<meta charset=utf-8><body dir=rtl style='text-align:center;padding-top:40vh'>لا يوجد اتصال بالإنترنت<br><br><a href='$SITE'>إعادة المحاولة</a>" > www/offline.html
           cp www/offline.html www/index.html
@@ -31,7 +31,9 @@ jobs:
             "appId": "com.drahem.pharmacies",
             "appName": "صيدليات دراهم",
             "webDir": "www",
-            "server": { "url": "$SITE", "errorPath": "offline.html" }
+            "server": { "url": "$SITE", "errorPath": "offline.html" },
+            "android": { "useLegacyBridge": true },
+            "plugins": { "CapacitorHttp": { "enabled": true } }
           }
           JSON
           npx cap add android
