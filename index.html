@@ -85,6 +85,7 @@ const opt=(a,sel,ph)=>(ph?'<option value="">'+ph+"</option>":"")+a.map(x=>'<opti
 const roleOpt=sel=>Object.keys(ROLES).filter(k=>k!="gm"||(me&&me.role=="gm")).map(k=>'<option value="'+k+'"'+(k==sel?" selected":"")+">"+ROLES[k]+"</option>").join("");
 function toast(t){const x=$("toast");x.textContent=t;x.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>x.style.display="none",4000)}
 
+async function ensureTrack(){try{if(!me||!(me.role=="courier"||me.show_on_map))return;const {data}=await sb.from("attendance").select("check_in,check_out").eq("user_id",me.id).order("check_in",{ascending:false}).limit(1);const l=data&&data[0];if(l&&!l.check_out&&Date.now()-new Date(l.check_in)<72e6)startTrack()}catch(e){}}
 async function boot(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){me=null;return render()}
@@ -93,7 +94,7 @@ async function boot(){
   const bd=await sb.rpc("bind_device",{p_device:DID});if(bd.error){me=null;toast(bd.error.message);await sb.auth.signOut();return render()}
   me=p;
   const r=await sb.from("role_permissions").select("permission").eq("role",p.role);
-  perms=(r.data||[]).map(x=>x.permission);await refreshUnread();listen();pushSync();if(tab=="att"&&can("home"))tab="home";
+  perms=(r.data||[]).map(x=>x.permission);await refreshUnread();listen();pushSync();ensureTrack();if(tab=="att"&&can("home"))tab="home";
   await loadRef();render()
 }
 async function loadRef(){
@@ -379,7 +380,7 @@ function onLoc(lat,lng,acc){
   if(LP&&n-LS<20000)return;
   if(LP&&dist(LP[0],LP[1],lat,lng)<40&&n-LS<120000)return;
   LS=n;LP=[lat,lng];
-  sb.rpc("update_location",{p_lat:lat,p_lng:lng,p_acc:acc}).then(r=>{if(r.error&&r.error.message.indexOf("حضور")>-1)stopTrack()})
+  sb.rpc("update_location",{p_lat:lat,p_lng:lng,p_acc:acc}).then(r=>{if(r.error){if(r.error.message.indexOf("حضور")>-1){stopTrack();toast("التتبع متوقف: "+r.error.message)}else if(!window.__le){window.__le=1;toast("تعذر إرسال الموقع: "+r.error.message)}}})
 }
 function startTrack(){
   if(WID!=null||!me||!(me.role=="courier"||me.show_on_map))return;
