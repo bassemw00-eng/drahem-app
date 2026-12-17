@@ -403,7 +403,7 @@ function startTrack(){
   if(WID!=null||!me||!(me.role=="courier"||me.show_on_map))return;
   if(NBG){
     WID="native";
-    NBG.requestPermissions().catch(()=>{}).then(()=>NBG.start({backgroundTitle:"صيدليات دراهم",backgroundMessage:"مشاركة موقعك أثناء الدوام",requestPermissions:true,stale:false,distanceFilter:20},(l,er)=>{
+    NBG.requestPermissions().catch(()=>{}).then(()=>NBG.start({backgroundTitle:"صيدليات دراهم",backgroundMessage:"الدوام نشط",requestPermissions:true,stale:false,distanceFilter:20},(l,er)=>{
       if(er){if(er.code==="NOT_AUTHORIZED")toast("فعّل إذن الموقع للتطبيق من الإعدادات");return}
       if(l)onLoc(l.latitude,l.longitude,l.accuracy)
     })).catch(()=>{WID=null});
