@@ -76,6 +76,9 @@ async function nativeSave(name,b64){
 }
 if(NFS&&NSH&&window.XLSX){XLSX.writeFile=function(wb,name){if(!/\.xlsx?$/i.test(name))name+=".xlsx";nativeSave(name.replace(/\.xls$/i,".xlsx"),XLSX.write(wb,{bookType:"xlsx",type:"base64"}))}}
 else if(window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform()!=="web"&&window.XLSX){XLSX.writeFile=function(){toast("حدّث التطبيق (نسخة APK جديدة) لتحميل الملفات")}}
+const NPRT=nativePlugin("Print");
+if(NPRT){window.print=function(){NPRT.print({name:"drahem"}).catch(e=>toast("تعذرت الطباعة: "+((e&&e.message)||e)))}}
+else if(window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform()!=="web"){window.print=function(){toast("حدّث التطبيق (نسخة APK جديدة) لتفعيل الطباعة")}}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 const DID=(()=>{try{let d=localStorage.getItem("did");if(!d){d=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);localStorage.setItem("did",d)}return d}catch(e){return ""}})();
 const URL_="https://tzivcmkzkgpzkhpnudbp.supabase.co",KEY="sb_publishable_tRq9m7SyJQW3vVCfYVQ1Jw_RawfN87s";
