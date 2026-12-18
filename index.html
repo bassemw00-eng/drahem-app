@@ -79,6 +79,23 @@ else if(window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform()!=="web"
 const NPRT=nativePlugin("Print");
 if(NPRT){window.print=function(){NPRT.print({name:"drahem"}).catch(e=>toast("تعذرت الطباعة: "+((e&&e.message)||e)))}}
 else if(window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform()!=="web"){window.print=function(){toast("حدّث التطبيق (نسخة APK جديدة) لتفعيل الطباعة")}}
+const APPV=(m=>m?+m[1]:0)(/DrahemApp\/(\d+)/.exec(navigator.userAgent));
+const IS_APK=!!(window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform()!=="web");
+let UPDT=0,UPDH=false;
+function showUpd(u){
+  let b=document.getElementById("updbar");
+  if(!b){b=document.createElement("div");b.id="updbar";b.className="noprint";b.style.cssText="position:fixed;z-index:9999;left:8px;right:8px;bottom:8px;background:#1f2d28;border:1px solid var(--ac);border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;justify-content:space-between;color:#fff;font-size:14px";document.body.appendChild(b)}
+  b.innerHTML='<span>فيه نسخة جديدة من التطبيق</span><span style="display:flex;gap:8px"><a href="'+u+'" target="_blank" rel="noopener" style="background:var(--ac);color:#fff;text-decoration:none;font-weight:600;border-radius:9px;padding:8px 14px">تحديث</a><button class="sec" onclick="UPDH=true;this.closest(\'#updbar\').remove()">لاحقاً</button></span>'
+}
+async function checkUpdate(){
+  if(!IS_APK||UPDH||Date.now()-UPDT<6e5)return;UPDT=Date.now();
+  try{
+    const r=await fetch("https://api.github.com/repos/bassemw00-eng/drahem-app/releases/latest");if(!r.ok)return;
+    const j=await r.json(),n=+((/apk-(\d+)/.exec(j.tag_name||"")||[])[1]||0),a=(j.assets||[]).find(x=>/\.apk$/i.test(x.name));
+    if(n&&a&&n>APPV)showUpd(a.browser_download_url)
+  }catch(e){}
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 const DID=(()=>{try{let d=localStorage.getItem("did");if(!d){d=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);localStorage.setItem("did",d)}return d}catch(e){return ""}})();
 const URL_="https://tzivcmkzkgpzkhpnudbp.supabase.co",KEY="sb_publishable_tRq9m7SyJQW3vVCfYVQ1Jw_RawfN87s";
@@ -106,7 +123,7 @@ async function boot(){
   const bd=await sb.rpc("bind_device",{p_device:DID});if(bd.error){me=null;toast(bd.error.message);await sb.auth.signOut();return render()}
   me=p;
   const r=await sb.from("role_permissions").select("permission").eq("role",p.role);
-  perms=(r.data||[]).map(x=>x.permission);await refreshUnread();listen();pushSync();ensureTrack();if(tab=="att"&&can("home"))tab="home";
+  perms=(r.data||[]).map(x=>x.permission);await refreshUnread();listen();pushSync();ensureTrack();checkUpdate();if(tab=="att"&&can("home"))tab="home";
   await loadRef();render()
 }
 async function loadRef(){
@@ -263,7 +280,7 @@ function navTrack(){
 function goBack(){if(!NAV.stack.length)return;NAV.cur=NAV.stack.pop();restoreSnap(NAV.cur);NAV.skip=true;render()}
 window.addEventListener("popstate",()=>{if(me)goBack()});
 async function vMe(){
-  return'<div class="card"><h2>حسابي</h2><p class="msg">'+esc(me.full_name)+" | "+ROLES[me.role]+" | "+esc(bn(me.branch_id))+"<br>اسم المستخدم: <b>"+esc(me.username||"-")+'</b></p></div><div class="card"><h2>الإشعارات على هذا الجهاز</h2><p class="msg">فعّلها ليصلك التنبيه حتى والتطبيق مقفول، وجرّب إشعاراً تجريبياً.</p><div class="row"><button data-a="pushon">تفعيل الإشعارات</button><button class="sec" data-a="pushtest">إشعار تجريبي</button></div></div><div class="card"><h2>تغيير كلمة السر</h2><label>كلمة السر الجديدة</label><input id="mp1" type="password" autocomplete="new-password"><label>تأكيد كلمة السر</label><input id="mp2" type="password" autocomplete="new-password"><button data-a="mpw" style="width:100%;margin-top:10px">حفظ كلمة السر</button><p class="msg">6 أحرف على الأقل. لو نسيتها اطلب من المدير العام يعيّنها لك.</p></div><button class="sec" data-a="logout" style="width:100%">تسجيل الخروج</button>'
+  return'<div class="card"><h2>حسابي</h2><p class="msg">'+esc(me.full_name)+" | "+ROLES[me.role]+" | "+esc(bn(me.branch_id))+"<br>اسم المستخدم: <b>"+esc(me.username||"-")+'</b>'+(IS_APK?"<br>إصدار التطبيق: "+APPV:"")+'</p></div><div class="card"><h2>الإشعارات على هذا الجهاز</h2><p class="msg">فعّلها ليصلك التنبيه حتى والتطبيق مقفول، وجرّب إشعاراً تجريبياً.</p><div class="row"><button data-a="pushon">تفعيل الإشعارات</button><button class="sec" data-a="pushtest">إشعار تجريبي</button></div></div><div class="card"><h2>تغيير كلمة السر</h2><label>كلمة السر الجديدة</label><input id="mp1" type="password" autocomplete="new-password"><label>تأكيد كلمة السر</label><input id="mp2" type="password" autocomplete="new-password"><button data-a="mpw" style="width:100%;margin-top:10px">حفظ كلمة السر</button><p class="msg">6 أحرف على الأقل. لو نسيتها اطلب من المدير العام يعيّنها لك.</p></div>'+(me.role=="gm"?'<div class="card"><h2>تحديث التطبيق</h2><p class="msg">بعد ما تنزّل نسخة APK جديدة على GitHub، ابعت إشعار لموظفي التطبيق عشان يحدّثوا.</p><button data-a="updnotify">إرسال إشعار التحديث</button></div>':"")+'<button class="sec" data-a="logout" style="width:100%">تسجيل الخروج</button>'
 }
 const BT=[["branches","id"],["shifts","id"],["profiles","id"],["role_permissions","role"],["pay_settings","user_id"],["pay_adjustments","id"],["pay_paid","user_id"],["orders","id"],["order_events","id"],["remittances","id"],["attendance","id"],["customer_requests","id"],["customer_request_items","id"],["customer_request_events","id"]];
 async function fetchAll(t,o){const out=[];for(let i=0;;i+=1000){const {data,error}=await sb.from(t).select("*").order(o).range(i,i+999);if(error)throw new Error(t+": "+error.message);out.push(...data);if(data.length<1000)break}return out}
@@ -851,6 +868,7 @@ document.addEventListener("click",async ev=>{
     SEL[w].clear();toast(msg);render()}
   else if(a=="barch"){const ids=[...SEL.o];if(!ids.length)return toast("حدد طلبات أولاً");const {error}=await sb.from("orders").update({archived:true}).in("id",ids);SEL.o.clear();toast(error?error.message:"تمت أرشفة "+ids.length);render()}
   else if(a=="bdis"){const ids=[...SEL.e].filter(i=>i!=me.id);if(!ids.length)return toast("حدد موظفين أولاً");if(!confirm("تعطيل "+ids.length+" حساب؟"))return;const {error}=await sb.from("profiles").update({active:false}).in("id",ids);SEL.e.clear();toast(error?error.message:"تم تعطيل "+ids.length);render()}
+  else if(a=="updnotify"){if(!confirm("إرسال إشعار تحديث لكل موظفي الـ APK؟"))return;const {data,error}=await sb.rpc("notify_app_update");toast(error?error.message:"تم إرسال الإشعار إلى "+data+" مستخدم")}
   else if(a=="ctopen"){CTO=CTO==t.dataset.id?null:t.dataset.id;render()}
   else if(a=="ctedit"){CTE=t.dataset.id;render();scrollTo(0,0)}
   else if(a=="ctcancel"){CTE=null;render()}
