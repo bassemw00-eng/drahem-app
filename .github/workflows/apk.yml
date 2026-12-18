@@ -52,9 +52,35 @@ jobs:
               convert /tmp/i.png -resize "$size!" "$f"
             done
           fi
+      - name: Signing key
+        env:
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_PASS" ]; then echo "السر KEYSTORE_PASSWORD مش موجود في إعدادات GitHub"; exit 1; fi
+          if [ -f signing/drahem.keystore.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in signing/drahem.keystore.enc -out /tmp/drahem.keystore -pass env:KS_PASS
+          else
+            keytool -genkeypair -keystore /tmp/drahem.keystore -alias drahem -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Drahem Pharmacies, O=Drahem, C=EG"
+            mkdir -p signing
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in /tmp/drahem.keystore -out signing/drahem.keystore.enc -pass env:KS_PASS
+            git config user.name github-actions
+            git config user.email actions@github.com
+            git add signing/drahem.keystore.enc
+            git commit -m "Add encrypted signing key"
+            git push origin HEAD:main
+          fi
       - name: Build
+        env:
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           cd app/android
+          python3 - <<'PY'
+          p = "app/build.gradle"
+          s = open(p, encoding="utf-8").read()
+          cfg = 'android {\n    signingConfigs {\n        debug {\n            storeFile file("/tmp/drahem.keystore")\n            storePassword System.getenv("KS_PASS")\n            keyAlias "drahem"\n            keyPassword System.getenv("KS_PASS")\n        }\n    }'
+          assert "android {" in s
+          open(p, "w", encoding="utf-8").write(s.replace("android {", cfg, 1))
+          PY
           chmod +x gradlew
           ./gradlew assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/drahem.apk"
