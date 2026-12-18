@@ -52,6 +52,57 @@ jobs:
               convert /tmp/i.png -resize "$size!" "$f"
             done
           fi
+      - name: Native print plugin
+        run: |
+          d=app/android/app/src/main/java/com/drahem/pharmacies
+          mkdir -p "$d"
+          cat > "$d/PrintPlugin.java" <<'JAVA'
+          package com.drahem.pharmacies;
+
+          import android.content.Context;
+          import android.print.PrintAttributes;
+          import android.print.PrintDocumentAdapter;
+          import android.print.PrintManager;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "Print")
+          public class PrintPlugin extends Plugin {
+              @PluginMethod
+              public void print(final PluginCall call) {
+                  final String name = call.getString("name", "drahem");
+                  getActivity().runOnUiThread(new Runnable() {
+                      @Override
+                      public void run() {
+                          try {
+                              PrintManager pm = (PrintManager) getActivity().getSystemService(Context.PRINT_SERVICE);
+                              PrintDocumentAdapter adapter = getBridge().getWebView().createPrintDocumentAdapter(name);
+                              pm.print(name, adapter, new PrintAttributes.Builder().build());
+                              call.resolve();
+                          } catch (Exception e) {
+                              call.reject(String.valueOf(e.getMessage()));
+                          }
+                      }
+                  });
+              }
+          }
+          JAVA
+          cat > "$d/MainActivity.java" <<'JAVA'
+          package com.drahem.pharmacies;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(PrintPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          JAVA
       - name: Signing key
         env:
           KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
