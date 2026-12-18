@@ -67,6 +67,15 @@ document.getElementById("hl").src=EMB;
 let DI=null;
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();DI=e;if(typeof me!=="undefined"&&me)render()});
 function nativePlugin(n){try{const K=window.Capacitor;if(K&&K.getPlatform&&K.getPlatform()!=="web"){return(K.Plugins&&K.Plugins[n])||(K.registerPlugin?K.registerPlugin(n):null)}}catch(e){}return null}
+const NFS=nativePlugin("Filesystem"),NSH=nativePlugin("Share");
+async function nativeSave(name,b64){
+  try{
+    const r=await NFS.writeFile({path:name,data:b64,directory:"CACHE",recursive:true});
+    await NSH.share({title:name,url:r.uri,dialogTitle:"حفظ أو مشاركة الملف"})
+  }catch(e){const m=String((e&&e.message)||e);if(!/cancel/i.test(m))toast("تعذر حفظ الملف: "+m)}
+}
+if(NFS&&NSH&&window.XLSX){XLSX.writeFile=function(wb,name){if(!/\.xlsx?$/i.test(name))name+=".xlsx";nativeSave(name.replace(/\.xls$/i,".xlsx"),XLSX.write(wb,{bookType:"xlsx",type:"base64"}))}}
+else if(window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform()!=="web"&&window.XLSX){XLSX.writeFile=function(){toast("حدّث التطبيق (نسخة APK جديدة) لتحميل الملفات")}}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 const DID=(()=>{try{let d=localStorage.getItem("did");if(!d){d=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);localStorage.setItem("did",d)}return d}catch(e){return ""}})();
 const URL_="https://tzivcmkzkgpzkhpnudbp.supabase.co",KEY="sb_publishable_tRq9m7SyJQW3vVCfYVQ1Jw_RawfN87s";
@@ -259,7 +268,8 @@ async function makeBackup(xls){
   const T={};for(const [t,o] of BT)T[t]=await fetchAll(t,o);
   const d=new Date().toISOString().slice(0,10);
   if(xls){const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};BT.forEach(([t])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(T[t]),t.slice(0,31)));XLSX.writeFile(wb,"drahem-data-"+d+".xlsx")}
-  else{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({app:"drahem",version:1,created_at:new Date().toISOString(),tables:T})],{type:"application/json"}));a.download="drahem-backup-"+d+".json";document.body.appendChild(a);a.click();a.remove()}
+  else if(NFS&&NSH){nativeSave("drahem-backup-"+d+".json",btoa(unescape(encodeURIComponent(JSON.stringify({app:"drahem",version:1,created_at:new Date().toISOString(),tables:T})))))}
+else{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({app:"drahem",version:1,created_at:new Date().toISOString(),tables:T})],{type:"application/json"}));a.download="drahem-backup-"+d+".json";document.body.appendChild(a);a.click();a.remove()}
   try{localStorage.setItem("lastbk",new Date().toISOString())}catch(e){}
   return BT.map(([t])=>t+": "+T[t].length).join(" | ")
 }
