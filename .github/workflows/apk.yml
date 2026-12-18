@@ -9,6 +9,7 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     env:
+      RN: ${{ github.run_number }}
       SITE: https://bassemw00-eng.github.io/drahem-app/
     steps:
       - uses: actions/checkout@v5
@@ -31,6 +32,7 @@ jobs:
           {
             "appId": "com.drahem.pharmacies",
             "appName": "صيدليات دراهم",
+            "appendUserAgent": "DrahemApp/$RN",
             "webDir": "www",
             "server": { "url": "$SITE", "errorPath": "offline.html" },
             "android": { "useLegacyBridge": true },
@@ -123,6 +125,7 @@ jobs:
       - name: Build
         env:
           KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          RN: ${{ github.run_number }}
         run: |
           cd app/android
           python3 - <<'PY'
@@ -130,6 +133,10 @@ jobs:
           s = open(p, encoding="utf-8").read()
           cfg = 'android {\n    signingConfigs {\n        debug {\n            storeFile file("/tmp/drahem.keystore")\n            storePassword System.getenv("KS_PASS")\n            keyAlias "drahem"\n            keyPassword System.getenv("KS_PASS")\n        }\n    }'
           assert "android {" in s
+          import os, re
+          rn = os.environ.get("RN", "1")
+          s = re.sub(r"versionCode\s+\d+", "versionCode " + rn, s)
+          s = re.sub(r'versionName\s+"[^"]*"', 'versionName "1.0.' + rn + '"', s)
           open(p, "w", encoding="utf-8").write(s.replace("android {", cfg, 1))
           PY
           chmod +x gradlew
