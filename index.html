@@ -114,7 +114,7 @@ const opt=(a,sel,ph)=>(ph?'<option value="">'+ph+"</option>":"")+a.map(x=>'<opti
 const roleOpt=sel=>Object.keys(ROLES).filter(k=>k!="gm"||(me&&me.role=="gm")).map(k=>'<option value="'+k+'"'+(k==sel?" selected":"")+">"+ROLES[k]+"</option>").join("");
 function toast(t){const x=$("toast");x.textContent=t;x.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>x.style.display="none",4000)}
 
-async function ensureTrack(){try{if(!me||!(me.role=="courier"||me.show_on_map))return;const {data}=await sb.from("attendance").select("check_in,check_out").eq("user_id",me.id).order("check_in",{ascending:false}).limit(1);const l=data&&data[0];if(l&&!l.check_out&&Date.now()-new Date(l.check_in)<72e6)startTrack()}catch(e){}}
+async function ensureTrack(){try{if(!me||!(me.role=="courier"||me.show_on_map))return;const {data}=await sb.from("attendance").select("check_in,check_out").eq("user_id",me.id).order("check_in",{ascending:false}).limit(1);const l=data&&data[0];if(l&&!l.check_out&&Date.now()-new Date(l.check_in)<72e6)startTrack();else if(NBG&&WID==null)NBG.stop().catch(()=>{})}catch(e){}}
 async function boot(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){me=null;return render()}
@@ -441,14 +441,21 @@ function onLoc(lat,lng,acc){
   LS=n;LP=[lat,lng];
   sb.rpc("update_location",{p_lat:lat,p_lng:lng,p_acc:acc}).then(r=>{if(r.error){if(r.error.message.indexOf("حضور")>-1){stopTrack();toast("التتبع متوقف: "+r.error.message)}else if(!window.__le){window.__le=1;toast("تعذر إرسال الموقع: "+r.error.message)}}})
 }
+async function trackHeaders(){try{const k="trk_"+me.id;let t=localStorage.getItem(k);if(!t){const r=await sb.rpc("issue_track_token");if(r.error||!r.data)return null;t=r.data;localStorage.setItem(k,t)}return{apikey:KEY,"Content-Type":"application/json",Prefer:"params=single-object","x-track-token":t}}catch(e){return null}}
 function startTrack(){
   if(WID!=null||!me||!(me.role=="courier"||me.show_on_map))return;
   if(NBG){
     WID="native";
-    NBG.requestPermissions().catch(()=>{}).then(()=>NBG.start({backgroundTitle:"صيدليات دراهم",backgroundMessage:"الدوام نشط",requestPermissions:true,stale:false,distanceFilter:20},(l,er)=>{
-      if(er){if(er.code==="NOT_AUTHORIZED")toast("فعّل إذن الموقع للتطبيق من الإعدادات");return}
-      if(l)onLoc(l.latitude,l.longitude,l.accuracy)
-    })).catch(()=>{WID=null});
+    (async()=>{
+      const h=await trackHeaders();
+      await NBG.requestPermissions().catch(()=>{});
+      const o={backgroundTitle:"صيدليات دراهم",backgroundMessage:"الدوام نشط",requestPermissions:true,stale:false,distanceFilter:20};
+      if(h){o.url=URL_+"/rest/v1/rpc/track_location";o.headers=h;o.minIntervalMs=20000}
+      await NBG.start(o,(l,er)=>{
+        if(er){if(er.code==="NOT_AUTHORIZED")toast("فعّل إذن الموقع للتطبيق من الإعدادات");return}
+        if(l)onLoc(l.latitude,l.longitude,l.accuracy)
+      })
+    })().catch(()=>{WID=null});
     return
   }
   if(!navigator.geolocation)return;
