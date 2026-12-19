@@ -101,8 +101,8 @@ const DID=(()=>{try{let d=localStorage.getItem("did");if(!d){d=(window.crypto&&c
 const URL_="https://tzivcmkzkgpzkhpnudbp.supabase.co",KEY="sb_publishable_tRq9m7SyJQW3vVCfYVQ1Jw_RawfN87s";
 const sb=supabase.createClient(URL_,KEY);
 const ROLES={gm:"مدير عام",courier:"مندوب توصيل",supervisor:"مشرف مناديب",pharmacist:"صيدلي",assistant:"مساعد صيدلي",branch_manager:"مدير فرع",admin:"إداري",accountant:"محاسب",coder:"تكويد"};
-const IC={home:"🏠",att:"🕒",rep:"📊",ord:"📦",map:"🗺️",req:"🛒",aed:"✏️",pay:"💰",rem:"💵",perm:"🔑",setup:"⚙️",nt:"🔔",me:"👤",bk:"💾",emp:"👥",br:"🏪",lv:"🌴",ct:"📞",sh:"⏰"};
-const TABS=[["home","الرئيسية",null],["att","الحضور","attendance"],["lv","الإجازات",null],["ct","التواصل",null],["rep","التقارير","reports"],["ord","الطلبات","orders"],["map","الخريطة","map"],["req","طلبات العملاء","requests"],["aed","تعديل الحضور","attendance_edit"],["pay","المستحقات والرواتب","payroll"],["rem","التوريد","remit"],["perm","الصلاحيات",null],["setup","تهيئة النظام","branches"],["nt","الإشعارات",null],["me","حسابي",null],["bk","النسخ الاحتياطي",null],["emp","الموظفون","employees"],["br","الفروع","branches"],["sh","الورديات","shifts"]];
+const IC={home:"🏠",att:"🕒",rep:"📊",ord:"📦",map:"🗺️",req:"🛒",aed:"✏️",pay:"💰",rem:"💵",perm:"🔑",setup:"⚙️",nt:"🔔",me:"👤",bk:"💾",emp:"👥",br:"🏪",lv:"🌴",ct:"📞",cr:"🎙️",sh:"⏰"};
+const TABS=[["home","الرئيسية",null],["att","الحضور","attendance"],["lv","الإجازات",null],["ct","التواصل",null],["cr","التسجيلات",null],["rep","التقارير","reports"],["ord","الطلبات","orders"],["map","الخريطة","map"],["req","طلبات العملاء","requests"],["aed","تعديل الحضور","attendance_edit"],["pay","المستحقات والرواتب","payroll"],["rem","التوريد","remit"],["perm","الصلاحيات",null],["setup","تهيئة النظام","branches"],["nt","الإشعارات",null],["me","حسابي",null],["bk","النسخ الاحتياطي",null],["emp","الموظفون","employees"],["br","الفروع","branches"],["sh","الورديات","shifts"]];
 let me=null,perms=[],tab="att",C={b:[],s:[]},unread=0,ch=null,AC=null;
 const $=i=>document.getElementById(i);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -124,7 +124,7 @@ async function boot(){
   me=p;
   const r=await sb.from("role_permissions").select("permission").eq("role",p.role);
   perms=(r.data||[]).map(x=>x.permission);await refreshUnread();listen();pushSync();ensureTrack();checkUpdate();if(tab=="att"&&can("home"))tab="home";
-  await loadRef();render()
+  await loadCRA();await loadRef();render()
 }
 async function loadRef(){
   const [b,s]=await Promise.all([sb.from("branches").select("*").order("id"),sb.from("shifts").select("*").order("id")]);
@@ -134,10 +134,10 @@ async function render(){
   $("lo").style.display=me?"block":"none";$("mb").style.display=me?"block":"none";$("mb").textContent=unread?"☰ ("+unread+")":"☰";
   $("who").textContent=me?me.full_name+" - "+ROLES[me.role]:"";
   if(!me){$("bkbar").style.display="none";$("pushbar").style.display="none";$("v").innerHTML=vLogin();$("dr").innerHTML="";document.body.classList.remove("mo");return}
-  const tabs=TABS.filter(t=>t[0]=="att"||t[0]=="lv"||t[0]=="ct"||t[0]=="nt"||t[0]=="me"||(t[0]=="pay"&&can("my_pay"))||(t[0]=="home"?can("home"):can(t[2]))||(t[0]=="ord"&&me.role=="courier"));
+  const tabs=TABS.filter(t=>t[0]=="att"||t[0]=="lv"||t[0]=="ct"||t[0]=="nt"||(t[0]=="cr"&&CRA&&(CRA.gm||CRA.upload||CRA.view_all))||t[0]=="me"||(t[0]=="pay"&&can("my_pay"))||(t[0]=="home"?can("home"):can(t[2]))||(t[0]=="ord"&&me.role=="courier"));
   if(!tabs.some(t=>t[0]==tab))tab="att";
   $("dr").innerHTML='<div class="dh"><b>'+esc(me.full_name)+"</b><small>"+ROLES[me.role]+"</small></div>"+tabs.map(t=>'<button data-t="'+t[0]+'" class="'+(t[0]==tab?"on":"")+'"><span class="ic">'+(IC[t[0]]||"•")+'</span><span class="lb">'+(t[0]=="pay"&&!can("payroll")?"مستحقاتي":t[1])+(t[0]=="nt"&&unread?" ("+unread+")":"")+(TK[t[0]]?bdg(TK[t[0]]):"")+"</span></button>").join("")+(DI?'<button class="sec" data-a="install" style="margin-top:12px">تثبيت التطبيق على الجهاز</button>':"");
-  $("v").innerHTML=await {lv:vLv,ct:vCt,rem:vRem,me:vMe,bk:vBk,aed:vAed,setup:vSetup,pay:vPay,req:vReq,perm:vPerm,map:vMap,home:vHome,att:vAtt,ord:vOrd,nt:vNt,rep:vRep,emp:vEmp,br:vBr,sh:vSh}[tab]();if(tab=="map")initMap();else killMap();if(tab=="att"&&$("geo")&&(!GEO||Date.now()-GEO.ts>45000))refreshGeo();navTrack();updPushBar();markKind()
+  $("v").innerHTML=await {lv:vLv,ct:vCt,cr:vCr,rem:vRem,me:vMe,bk:vBk,aed:vAed,setup:vSetup,pay:vPay,req:vReq,perm:vPerm,map:vMap,home:vHome,att:vAtt,ord:vOrd,nt:vNt,rep:vRep,emp:vEmp,br:vBr,sh:vSh}[tab]();if(tab=="map")initMap();else killMap();if(tab=="att"&&$("geo")&&(!GEO||Date.now()-GEO.ts>45000))refreshGeo();navTrack();updPushBar();markKind()
 }
 function vLogin(){return'<div style="text-align:center;margin:6px 0 14px"><img alt="Darahem Pharmacy" src="'+LOGO+'" style="width:190px;height:190px;border-radius:24px"></div><div class="card"><h2>تسجيل الدخول</h2><label>اسم المستخدم أو الإيميل</label><input id="lu" autocapitalize="off" autocomplete="username"><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><button data-a="login" style="width:100%;margin-top:12px">دخول</button></div>'}
 
@@ -404,14 +404,16 @@ async function vLv(){
   const mine=m.data||[],all=l.data||[];
   let h='<div class="card"><h2>طلب إجازة</h2><div class="row"><div><label>من</label><input type="date" id="lv_f" value="'+tdy+'" min="'+tdy+'"></div><div><label>إلى</label><input type="date" id="lv_t" value="'+tdy+'" min="'+tdy+'"></div></div><label>نوع الإجازة</label><select id="lv_k">'+Object.keys(LVT).map(k=>'<option value="'+k+'">'+LVT[k]+"</option>").join("")+'</select><label>السبب (اختياري)</label><input id="lv_r"><button data-a="lvsend" style="margin-top:10px">إرسال الطلب</button></div>';
   if(mgr){
-    const p=all.filter(x=>x.status=="pending"),d=all.filter(x=>x.status!="pending").slice(0,15);
-    h+='<div class="card"><h2>طلبات تنتظر الموافقة ('+p.length+")</h2>"+(p.length?p.map(x=>'<div class="it"><b>'+esc(x.full_name)+'</b> <small class="msg">'+esc(bn(x.branch_id))+" | "+(LVT[x.leave_type]||"")+"</small><br><small>"+lvRange(x)+"</small>"+(x.reason?'<br><small class="msg">'+esc(x.reason)+"</small>":"")+'<div class="row" style="margin-top:8px"><button data-a="lvok" data-id="'+x.id+'">موافقة</button><button class="sec" data-a="lvno" data-id="'+x.id+'">رفض</button></div></div>').join(""):'<p class="msg">مفيش طلبات معلقة.</p>')+"</div>";
-    if(d.length)h+='<div class="card"><h2>آخر القرارات</h2>'+d.map(x=>'<div class="it"><b>'+esc(x.full_name)+"</b> "+lvChip(x.status)+"<br><small>"+lvRange(x)+"</small></div>").join("")+"</div>";
+    const e2=LVE?all.find(x=>x.id==LVE):null,p=all.filter(x=>x.status=="pending"),d=all.filter(x=>x.status!="pending").slice(0,15);
+    if(e2)h+='<div class="card"><h2>تعديل طلب '+esc(e2.full_name)+'</h2><div class="row"><div><label>من</label><input type="date" id="lve_f" value="'+e2.from_date+'"></div><div><label>إلى</label><input type="date" id="lve_t" value="'+e2.to_date+'"></div></div><label>نوع الإجازة</label><select id="lve_k">'+Object.keys(LVT).map(k=>'<option value="'+k+'"'+(k==e2.leave_type?" selected":"")+">"+LVT[k]+"</option>").join("")+'</select><label>السبب (اختياري)</label><input id="lve_r" value="'+esc(e2.reason||"")+'"><div class="row" style="margin-top:10px"><button data-a="lvesave" data-id="'+e2.id+'">حفظ التعديل</button><button class="sec" data-a="lvecancel">إلغاء</button></div></div>';
+    h+='<div class="card"><h2>طلبات تنتظر الموافقة ('+p.length+")</h2>"+(p.length?p.map(x=>'<div class="it"><b>'+esc(x.full_name)+'</b> <small class="msg">'+esc(bn(x.branch_id))+" | "+(LVT[x.leave_type]||"")+"</small><br><small>"+lvRange(x)+"</small>"+(x.reason?'<br><small class="msg">'+esc(x.reason)+"</small>":"")+'<div class="row" style="margin-top:8px"><button data-a="lvok" data-id="'+x.id+'">موافقة</button><button class="sec" data-a="lvno" data-id="'+x.id+'">رفض</button><button class="sec" data-a="lvedit" data-id="'+x.id+'">تعديل</button><button class="sec" data-a="lvadmindel" data-id="'+x.id+'">حذف</button></div></div>').join(""):'<p class="msg">مفيش طلبات معلقة.</p>')+"</div>";
+    if(d.length)h+='<div class="card"><h2>آخر القرارات</h2>'+d.map(x=>'<div class="it"><b>'+esc(x.full_name)+"</b> "+lvChip(x.status)+"<br><small>"+lvRange(x)+"</small><div class=\"row\" style=\"margin-top:8px\"><button class=\"sec\" data-a=\"lvedit\" data-id=\""+x.id+"\">تعديل</button><button class=\"sec\" data-a=\"lvadmindel\" data-id=\""+x.id+"\">حذف</button></div></div>").join("")+"</div>";
   }
   h+='<div class="card"><h2>طلباتي</h2>'+(mine.length?mine.map(x=>'<div class="it">'+lvChip(x.status)+" <small class=\"msg\">"+(LVT[x.leave_type]||"")+"</small><br><small>"+lvRange(x)+"</small>"+(x.reason?'<br><small class="msg">'+esc(x.reason)+"</small>":"")+(x.decision_note?'<br><small class="msg">ملاحظة: '+esc(x.decision_note)+"</small>":"")+(x.status=="pending"?'<div style="margin-top:8px"><button class="sec" data-a="lvcancel" data-id="'+x.id+'">إلغاء الطلب</button></div>':"")+"</div>").join(""):'<p class="msg">لسه ما قدّمتش أي طلب.</p>')+"</div>";
   return h
 }
 let CTO=null,CTE=null;
+let LVE=null;
 const ctWa=p=>{let d=String(p||"").replace(/\D/g,"");if(d.startsWith("00"))d=d.slice(2);else if(d.startsWith("0"))d="20"+d.slice(1);return d};
 const ctTel=p=>{const s=String(p||"").trim();return(s.startsWith("+")?"+":"")+s.replace(/\D/g,"")};
 async function vCt(){
@@ -421,6 +423,20 @@ async function vCt(){
   if(mgr)h+='<div class="card"><h2>'+(e?"تعديل رقم":"إضافة رقم")+'</h2><label>الاسم أو الإدارة</label><input id="ct_t" value="'+esc(e?e.title:"")+'" placeholder="مثلاً: مدير الفرع"><label>رقم الموبايل</label><input id="ct_p" type="tel" dir="ltr" value="'+esc(e?e.phone:"")+'" placeholder="01012345678"><label>ملاحظة (اختياري)</label><input id="ct_n" value="'+esc(e&&e.note?e.note:"")+'"><label>الترتيب (رقم أصغر يظهر الأول)</label><input id="ct_o" type="number" value="'+(e?e.sort_order:0)+'"><div class="row" style="margin-top:10px"><button data-a="ctsave">'+(e?"حفظ التعديل":"إضافة")+"</button>"+(e?'<button class="sec" data-a="ctcancel">إلغاء</button>':"")+"</div></div>";
   const lk='style="flex:1;text-align:center;padding:10px;border-radius:9px;background:var(--ac);color:#fff;text-decoration:none;font-weight:600"';
   h+='<div class="card"><h2>التواصل مع الإدارات</h2>'+(list.length?list.map(x=>'<div class="it"><div data-a="ctopen" data-id="'+x.id+'" style="cursor:pointer"><b>'+esc(x.title)+'</b><br><small class="msg" dir="ltr">'+esc(x.phone)+"</small>"+(x.note?'<br><small class="msg">'+esc(x.note)+"</small>":"")+"</div>"+(CTO==x.id?'<div class="row" style="margin-top:8px;gap:8px"><a '+lk+' href="tel:'+ctTel(x.phone)+'">📞 اتصال</a><a '+lk+' href="https://wa.me/'+ctWa(x.phone)+'" target="_blank" rel="noopener">💬 واتساب</a></div>':"")+(mgr?'<div class="row" style="margin-top:8px"><button class="sec" data-a="ctedit" data-id="'+x.id+'">تعديل</button><button class="sec" data-a="ctdel" data-id="'+x.id+'">حذف</button></div>':"")+"</div>").join(""):'<p class="msg">'+(mgr?"لسه مفيش أرقام، أضف أول رقم من فوق.":"لسه مفيش أرقام.")+"</p>")+'<p class="msg" style="margin-top:8px">دوس على الاسم وهتظهر لك خيارات الاتصال والواتساب.</p></div>';
+  return h
+}
+let CRA=null,CRP=null,CRL=[];
+async function loadCRA(){try{const r=await sb.rpc("call_access_me");CRA=r.error?null:r.data}catch(e){CRA=null}}
+const crSize=b=>b>1048576?(b/1048576).toFixed(1)+" MB":Math.max(1,Math.round((b||0)/1024))+" KB";
+async function vCr(){
+  await loadCRA();
+  if(!CRA||!(CRA.gm||CRA.upload||CRA.view_all))return'<div class="card"><p class="msg">ليس لديك صلاحية لهذه الصفحة.</p></div>';
+  const [l,a]=await Promise.all([sb.rpc("call_rec_list"),CRA.gm?sb.rpc("call_access_list"):Promise.resolve({data:[]})]);
+  if(l.error)return'<div class="card"><p class="msg">'+esc(l.error.message)+"</p></div>";
+  CRL=l.data||[];const acc=a.data||[];let h="";
+  if(CRA.upload)h+='<div class="card"><h2>رفع تسجيل مكالمة</h2><label>رقم المكالمة</label><input id="cr_p" type="tel" dir="ltr" placeholder="01012345678"><label>ملاحظة (اختياري)</label><input id="cr_n"><label>ملف التسجيل</label><input id="cr_f" type="file" accept="audio/*,.amr,.m4a,.mp3,.wav,.aac,.3gp,.ogg"><button data-a="crup" style="margin-top:10px">رفع التسجيل</button><p class="msg" style="margin-top:8px">الحد الأقصى 50 ميجا للملف.</p></div>';
+  h+='<div class="card"><h2>التسجيلات ('+CRL.length+")</h2>"+(CRL.length?CRL.map(x=>'<div class="it"><b>'+esc(x.full_name||"-")+'</b> <small class="msg">'+dt(x.created_at)+"</small><br><small dir=\"ltr\">"+esc(x.phone||"")+"</small> <small class=\"msg\">"+crSize(x.size_bytes)+"</small>"+(x.note?'<br><small class="msg">'+esc(x.note)+"</small>":"")+(CRP&&CRP.id==x.id?'<audio controls autoplay src="'+esc(CRP.url)+'" style="width:100%;margin-top:8px"></audio>':"")+'<div class="row" style="margin-top:8px"><button data-a="crplay" data-id="'+x.id+'">▶ تشغيل</button>'+((CRA.gm||x.user_id==me.id)?'<button class="sec" data-a="crdel" data-id="'+x.id+'">حذف</button>':"")+"</div></div>").join(""):'<p class="msg">لسه مفيش تسجيلات.</p>')+"</div>";
+  if(CRA.gm)h+='<div class="card"><h2>الموظفين المصرّح لهم</h2><p class="msg">«رفع»: يقدر يرفع تسجيلات ويسمع تسجيلاته. «سماع الكل»: يسمع تسجيلات الجميع. المدير العام عنده الاتنين دايماً.</p>'+(acc.length?acc.map(u=>'<div class="it"><b>'+esc(u.full_name)+'</b> <small class="msg">'+(ROLES[u.role]||"")+" | "+esc(bn(u.branch_id))+'</small><div class="row" style="margin-top:8px"><button class="'+(u.can_upload?"":"sec")+'" data-a="crset" data-k="up" data-u="'+u.id+'" data-up="'+(u.can_upload?1:0)+'" data-va="'+(u.can_view_all?1:0)+'">'+(u.can_upload?"✓ ":"")+'رفع</button><button class="'+(u.can_view_all?"":"sec")+'" data-a="crset" data-k="va" data-u="'+u.id+'" data-up="'+(u.can_upload?1:0)+'" data-va="'+(u.can_view_all?1:0)+'">'+(u.can_view_all?"✓ ":"")+"سماع الكل</button></div></div>").join(""):'<p class="msg">مفيش موظفين.</p>')+"</div>";
   return h
 }
 async function vNt(){
@@ -876,11 +892,32 @@ document.addEventListener("click",async ev=>{
   else if(a=="barch"){const ids=[...SEL.o];if(!ids.length)return toast("حدد طلبات أولاً");const {error}=await sb.from("orders").update({archived:true}).in("id",ids);SEL.o.clear();toast(error?error.message:"تمت أرشفة "+ids.length);render()}
   else if(a=="bdis"){const ids=[...SEL.e].filter(i=>i!=me.id);if(!ids.length)return toast("حدد موظفين أولاً");if(!confirm("تعطيل "+ids.length+" حساب؟"))return;const {error}=await sb.from("profiles").update({active:false}).in("id",ids);SEL.e.clear();toast(error?error.message:"تم تعطيل "+ids.length);render()}
   else if(a=="updnotify"){if(!confirm("إرسال إشعار تحديث لكل موظفي الـ APK؟"))return;const {data,error}=await sb.rpc("notify_app_update");toast(error?error.message:"تم إرسال الإشعار إلى "+data+" مستخدم")}
+  else if(a=="crup"){
+    const f=$("cr_f").files[0],ph=val("cr_p"),nt=val("cr_n");
+    if(!f)return toast("اختر ملف التسجيل");if(!ph)return toast("اكتب رقم المكالمة");if(f.size>5e7)return toast("حجم الملف أكبر من 50 ميجا");
+    t.disabled=true;toast("جاري الرفع...");
+    try{
+      const {data:{session}}=await sb.auth.getSession();
+      const ext=((f.name.split(".").pop()||"m4a").toLowerCase().replace(/[^a-z0-9]/g,""))||"m4a",path=me.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext,rf=window.CapacitorWebFetch||window.fetch;
+      const r=await rf(URL_+"/storage/v1/object/call-recordings/"+path,{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+session.access_token,"Content-Type":f.type||"application/octet-stream","x-upsert":"false"},body:f});
+      if(!r.ok){let m="";try{m=(await r.json()).message}catch(e){}throw new Error(m||("خطأ "+r.status))}
+      const {error}=await sb.rpc("call_rec_add",{p_phone:ph,p_note:nt,p_path:path,p_mime:f.type||"",p_size:f.size});
+      if(error){await sb.storage.from("call-recordings").remove([path]);throw error}
+      toast("تم رفع التسجيل");render()
+    }catch(e){toast("تعذر الرفع: "+((e&&e.message)||e));t.disabled=false}
+  }
+  else if(a=="crplay"){const x=CRL.find(r=>r.id==t.dataset.id);if(!x)return;const {data,error}=await sb.storage.from("call-recordings").createSignedUrl(x.file_path,3600);if(error)return toast(error.message);CRP={id:x.id,url:data.signedUrl};render()}
+  else if(a=="crdel"){if(!confirm("حذف التسجيل؟"))return;const {data,error}=await sb.rpc("call_rec_delete",{p_id:Number(t.dataset.id)});if(error)return toast(error.message);if(data)await sb.storage.from("call-recordings").remove([data]);if(CRP&&CRP.id==t.dataset.id)CRP=null;toast("تم الحذف");render()}
+  else if(a=="crset"){let up=t.dataset.up=="1",va=t.dataset.va=="1";if(t.dataset.k=="up")up=!up;else va=!va;const {error}=await sb.rpc("call_access_set",{p_user:t.dataset.u,p_upload:up,p_view_all:va});toast(error?error.message:"تم الحفظ");render()}
   else if(a=="ctopen"){CTO=CTO==t.dataset.id?null:t.dataset.id;render()}
   else if(a=="ctedit"){CTE=t.dataset.id;render();scrollTo(0,0)}
   else if(a=="ctcancel"){CTE=null;render()}
   else if(a=="ctsave"){const n=$("ct_t").value.trim(),p=$("ct_p").value.trim();if(!n||!p)return toast("اكتب الاسم والرقم");const {error}=await sb.rpc("contact_save",{p_id:CTE?Number(CTE):null,p_title:n,p_phone:p,p_note:$("ct_n").value.trim(),p_sort:Number($("ct_o").value)||0});if(error)return toast(error.message);CTE=null;toast("تم الحفظ");render()}
   else if(a=="ctdel"){if(!confirm("حذف هذا الرقم؟"))return;const {error}=await sb.rpc("contact_delete",{p_id:Number(t.dataset.id)});toast(error?error.message:"تم الحذف");if(CTE==t.dataset.id)CTE=null;render()}
+  else if(a=="lvedit"){LVE=t.dataset.id;render();scrollTo(0,0)}
+  else if(a=="lvecancel"){LVE=null;render()}
+  else if(a=="lvesave"){const f=$("lve_f").value,e=$("lve_t").value;if(!f||!e)return toast("اختر التاريخ");const {error}=await sb.rpc("leave_admin_update",{p_id:Number(t.dataset.id),p_type:$("lve_k").value,p_from:f,p_to:e,p_reason:$("lve_r").value.trim()});if(error)return toast(error.message);LVE=null;toast("تم حفظ التعديل");render()}
+  else if(a=="lvadmindel"){if(!confirm("حذف هذا الطلب نهائياً؟"))return;const {error}=await sb.rpc("leave_admin_delete",{p_id:Number(t.dataset.id)});toast(error?error.message:"تم الحذف");render()}
   else if(a=="lvsend"){const f=$("lv_f").value,e=$("lv_t").value;if(!f||!e)return toast("اختر التاريخ");const {error}=await sb.rpc("leave_create",{p_type:$("lv_k").value,p_from:f,p_to:e,p_reason:$("lv_r").value.trim()});toast(error?error.message:"تم إرسال طلب الإجازة");if(!error)render()}
   else if(a=="lvcancel"){if(!confirm("إلغاء الطلب؟"))return;const {error}=await sb.rpc("leave_cancel",{p_id:t.dataset.id});toast(error?error.message:"تم إلغاء الطلب");render()}
   else if(a=="lvok"||a=="lvno"){let n="";if(a=="lvno"){n=prompt("سبب الرفض (اختياري)");if(n===null)return}const {error}=await sb.rpc("leave_decide",{p_id:t.dataset.id,p_status:a=="lvok"?"approved":"rejected",p_note:n||""});toast(error?error.message:(a=="lvok"?"تمت الموافقة":"تم الرفض"));render()}
