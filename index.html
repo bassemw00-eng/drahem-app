@@ -101,7 +101,7 @@ const DID=(()=>{try{let d=localStorage.getItem("did");if(!d){d=(window.crypto&&c
 const URL_="https://tzivcmkzkgpzkhpnudbp.supabase.co",KEY="sb_publishable_tRq9m7SyJQW3vVCfYVQ1Jw_RawfN87s";
 const sb=supabase.createClient(URL_,KEY);
 const ROLES={gm:"مدير عام",courier:"مندوب توصيل",supervisor:"مشرف مناديب",pharmacist:"صيدلي",assistant:"مساعد صيدلي",branch_manager:"مدير فرع",admin:"إداري",accountant:"محاسب",coder:"تكويد"};
-const IC={home:"🏠",att:"🕒",rep:"📊",ord:"📦",map:"🗺️",req:"🛒",aed:"✏️",pay:"💰",rem:"💵",perm:"🔑",setup:"⚙️",nt:"🔔",me:"👤",bk:"💾",emp:"👥",br:"🏪",lv:"🌴",ct:"📞",pf:"📊",au:"📜",sh:"⏰"};
+const IC={home:"🏠",att:"🕒",rep:"📊",ord:"📦",map:"🗺️",req:"🛒",aed:"✏️",pay:"💰",rem:"💵",perm:"🔑",setup:"⚙️",nt:"🔔",me:"👤",bk:"💾",emp:"👥",br:"🏪",lv:"🌴",ct:"📞",pf:"📈",au:"📜",sh:"⏰"};
 const TABS=[["home","الرئيسية",null],["att","الحضور","attendance"],["lv","الإجازات",null],["ct","التواصل",null],["pf","الأداء",null],["rep","التقارير","reports"],["ord","الطلبات","orders"],["map","الخريطة","map"],["req","طلبات العملاء","requests"],["aed","تعديل الحضور","attendance_edit"],["pay","المستحقات والرواتب","payroll"],["rem","التوريد","remit"],["perm","الصلاحيات",null],["setup","تهيئة النظام","branches"],["nt","الإشعارات",null],["me","حسابي",null],["bk","النسخ الاحتياطي",null],["emp","الموظفون","employees"],["br","الفروع","branches"],["sh","الورديات","shifts"]];
 let me=null,perms=[],tab="att",C={b:[],s:[]},unread=0,ch=null,AC=null;
 const $=i=>document.getElementById(i);
@@ -426,14 +426,25 @@ async function vCt(){
   return h
 }
 function pfColor(s){return s==null?"#888":s>=75?"var(--ac)":s>=50?"#d9a400":"var(--rd)"}
-let PFM=null;
+let PFM=null,PFD=[];
+function pfChart(rows){
+  const r=rows.filter(x=>x.score!=null);
+  if(!r.length)return"";
+  const W=320,BH=22,GAP=8,PAD=130,H=r.length*(BH+GAP)+10;
+  const bars=r.map((x,i)=>{
+    const y=i*(BH+GAP)+5,w=Math.max(2,(x.score/100)*(W-PAD));
+    return '<text x="'+(PAD-8)+'" y="'+(y+BH/2+4)+'" text-anchor="end" font-size="11" fill="var(--tx)">'+esc(x.full_name.length>14?x.full_name.slice(0,13)+"…":x.full_name)+'</text><rect x="'+PAD+'" y="'+y+'" width="'+w+'" height="'+BH+'" rx="4" fill="'+pfColor(x.score)+'"></rect><text x="'+(PAD+w+6)+'" y="'+(y+BH/2+4)+'" font-size="11" fill="var(--tx)">'+x.score+"%</text>"
+  }).join("");
+  return'<div class="card"><h2>رسم بياني للنتائج</h2><div style="overflow-x:auto"><svg viewBox="0 0 '+W+" "+H+'" style="width:100%;max-width:420px;height:auto"><line x1="'+PAD+'" y1="0" x2="'+PAD+'" y2="'+H+'" stroke="var(--bd)"></line>'+bars+"</svg></div></div>"
+}
 async function vPf(){
   const now=new Date(),m=PFM||(now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-01");
   const {data,error}=await sb.rpc("performance_report",{p_month:m});
-  let h='<div class="card"><h2>تقييم الأداء الشهري</h2><label>الشهر</label><input type="month" id="pf_m" value="'+m.slice(0,7)+'" onchange="PFM=this.value+\'-01\';render()"></div>';
+  let h='<div class="card"><h2>تقييم الأداء الشهري</h2><label>الشهر</label><input type="month" id="pf_m" value="'+m.slice(0,7)+'" onchange="PFM=this.value+\'-01\';render()"><button data-a="pfxls" style="margin-top:10px">Excel</button></div>';
   if(error)return h+'<div class="card"><p class="msg">'+esc(error.message)+"</p></div>";
-  const rows=data||[];
+  const rows=data||[];PFD=rows;PFM=m;
   h+='<div class="card"><h2>النتيجة ('+rows.length+")</h2>"+(rows.length?rows.map(x=>'<div class="it"><b>'+esc(x.full_name)+'</b> <small class="msg">'+(ROLES[x.role]||"")+" | "+esc(bn(x.branch_id))+'</small><br><small>أيام مطلوبة: '+x.expected_days+" | حضر: "+x.present_days+" | إجازة: "+x.leave_days+" | تأخير: "+x.late_days+'</small><br><b style="color:'+pfColor(x.score)+'">'+(x.score==null?"لا يوجد تقييم بعد":"النتيجة: "+x.score+"%")+"</b></div>").join(""):'<p class="msg">لا يوجد موظفون لعرضهم.</p>')+"</div>";
+  h+=pfChart(rows);
   return h
 }
 async function vAu(){
@@ -895,6 +906,7 @@ document.addEventListener("click",async ev=>{
   else if(a=="barch"){const ids=[...SEL.o];if(!ids.length)return toast("حدد طلبات أولاً");const {error}=await sb.from("orders").update({archived:true}).in("id",ids);SEL.o.clear();toast(error?error.message:"تمت أرشفة "+ids.length);render()}
   else if(a=="bdis"){const ids=[...SEL.e].filter(i=>i!=me.id);if(!ids.length)return toast("حدد موظفين أولاً");if(!confirm("تعطيل "+ids.length+" حساب؟"))return;const {error}=await sb.from("profiles").update({active:false}).in("id",ids);SEL.e.clear();toast(error?error.message:"تم تعطيل "+ids.length);render()}
   else if(a=="updnotify"){if(!confirm("إرسال إشعار تحديث لكل موظفي الـ APK؟"))return;const {data,error}=await sb.rpc("notify_app_update");toast(error?error.message:"تم إرسال الإشعار إلى "+data+" مستخدم")}
+  else if(a=="pfxls"){if(!PFD.length)return toast("لا يوجد بيانات للتصدير");const rows=PFD.map(x=>({"الاسم":x.full_name,"الدور":ROLES[x.role]||"","الفرع":bn(x.branch_id),"أيام مطلوبة":x.expected_days,"أيام حضور":x.present_days,"أيام إجازة":x.leave_days,"أيام تأخير":x.late_days,"النتيجة":x.score==null?"":x.score}));const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};const ws=XLSX.utils.json_to_sheet(rows,{header:Object.keys(rows[0])});ws["!cols"]=Object.keys(rows[0]).map(k=>({wch:Math.max(11,k.length+3)}));XLSX.utils.book_append_sheet(wb,ws,"الأداء");XLSX.writeFile(wb,"drahem-performance-"+(PFM||"").slice(0,7)+".xlsx")}
   else if(a=="ctopen"){CTO=CTO==t.dataset.id?null:t.dataset.id;render()}
   else if(a=="ctedit"){CTE=t.dataset.id;render();scrollTo(0,0)}
   else if(a=="ctcancel"){CTE=null;render()}
