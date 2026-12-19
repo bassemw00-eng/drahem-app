@@ -101,8 +101,8 @@ const DID=(()=>{try{let d=localStorage.getItem("did");if(!d){d=(window.crypto&&c
 const URL_="https://tzivcmkzkgpzkhpnudbp.supabase.co",KEY="sb_publishable_tRq9m7SyJQW3vVCfYVQ1Jw_RawfN87s";
 const sb=supabase.createClient(URL_,KEY);
 const ROLES={gm:"مدير عام",courier:"مندوب توصيل",supervisor:"مشرف مناديب",pharmacist:"صيدلي",assistant:"مساعد صيدلي",branch_manager:"مدير فرع",admin:"إداري",accountant:"محاسب",coder:"تكويد"};
-const IC={home:"🏠",att:"🕒",rep:"📊",ord:"📦",map:"🗺️",req:"🛒",aed:"✏️",pay:"💰",rem:"💵",perm:"🔑",setup:"⚙️",nt:"🔔",me:"👤",bk:"💾",emp:"👥",br:"🏪",lv:"🌴",ct:"📞",sh:"⏰"};
-const TABS=[["home","الرئيسية",null],["att","الحضور","attendance"],["lv","الإجازات",null],["ct","التواصل",null],["rep","التقارير","reports"],["ord","الطلبات","orders"],["map","الخريطة","map"],["req","طلبات العملاء","requests"],["aed","تعديل الحضور","attendance_edit"],["pay","المستحقات والرواتب","payroll"],["rem","التوريد","remit"],["perm","الصلاحيات",null],["setup","تهيئة النظام","branches"],["nt","الإشعارات",null],["me","حسابي",null],["bk","النسخ الاحتياطي",null],["emp","الموظفون","employees"],["br","الفروع","branches"],["sh","الورديات","shifts"]];
+const IC={home:"🏠",att:"🕒",rep:"📊",ord:"📦",map:"🗺️",req:"🛒",aed:"✏️",pay:"💰",rem:"💵",perm:"🔑",setup:"⚙️",nt:"🔔",me:"👤",bk:"💾",emp:"👥",br:"🏪",lv:"🌴",ct:"📞",pf:"📊",au:"📜",sh:"⏰"};
+const TABS=[["home","الرئيسية",null],["att","الحضور","attendance"],["lv","الإجازات",null],["ct","التواصل",null],["pf","الأداء",null],["rep","التقارير","reports"],["ord","الطلبات","orders"],["map","الخريطة","map"],["req","طلبات العملاء","requests"],["aed","تعديل الحضور","attendance_edit"],["pay","المستحقات والرواتب","payroll"],["rem","التوريد","remit"],["perm","الصلاحيات",null],["setup","تهيئة النظام","branches"],["nt","الإشعارات",null],["me","حسابي",null],["bk","النسخ الاحتياطي",null],["emp","الموظفون","employees"],["br","الفروع","branches"],["sh","الورديات","shifts"]];
 let me=null,perms=[],tab="att",C={b:[],s:[]},unread=0,ch=null,AC=null;
 const $=i=>document.getElementById(i);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -134,10 +134,10 @@ async function render(){
   $("lo").style.display=me?"block":"none";$("mb").style.display=me?"block":"none";$("mb").textContent=unread?"☰ ("+unread+")":"☰";
   $("who").textContent=me?me.full_name+" - "+ROLES[me.role]:"";
   if(!me){$("bkbar").style.display="none";$("pushbar").style.display="none";$("v").innerHTML=vLogin();$("dr").innerHTML="";document.body.classList.remove("mo");return}
-  const tabs=TABS.filter(t=>t[0]=="att"||t[0]=="lv"||t[0]=="ct"||t[0]=="nt"||t[0]=="me"||(t[0]=="pay"&&can("my_pay"))||(t[0]=="home"?can("home"):can(t[2]))||(t[0]=="ord"&&me.role=="courier"));
+  const tabs=TABS.filter(t=>t[0]=="att"||t[0]=="lv"||t[0]=="ct"||t[0]=="nt"||(t[0]=="pf"&&can("performance_view"))||(t[0]=="au"&&me.role=="gm")||t[0]=="me"||(t[0]=="pay"&&can("my_pay"))||(t[0]=="home"?can("home"):can(t[2]))||(t[0]=="ord"&&me.role=="courier"));
   if(!tabs.some(t=>t[0]==tab))tab="att";
   $("dr").innerHTML='<div class="dh"><b>'+esc(me.full_name)+"</b><small>"+ROLES[me.role]+"</small></div>"+tabs.map(t=>'<button data-t="'+t[0]+'" class="'+(t[0]==tab?"on":"")+'"><span class="ic">'+(IC[t[0]]||"•")+'</span><span class="lb">'+(t[0]=="pay"&&!can("payroll")?"مستحقاتي":t[1])+(t[0]=="nt"&&unread?" ("+unread+")":"")+(TK[t[0]]?bdg(TK[t[0]]):"")+"</span></button>").join("")+(DI?'<button class="sec" data-a="install" style="margin-top:12px">تثبيت التطبيق على الجهاز</button>':"");
-  $("v").innerHTML=await {lv:vLv,ct:vCt,rem:vRem,me:vMe,bk:vBk,aed:vAed,setup:vSetup,pay:vPay,req:vReq,perm:vPerm,map:vMap,home:vHome,att:vAtt,ord:vOrd,nt:vNt,rep:vRep,emp:vEmp,br:vBr,sh:vSh}[tab]();if(tab=="map")initMap();else killMap();if(tab=="att"&&$("geo")&&(!GEO||Date.now()-GEO.ts>45000))refreshGeo();navTrack();updPushBar();markKind()
+  $("v").innerHTML=await {lv:vLv,ct:vCt,pf:vPf,au:vAu,rem:vRem,me:vMe,bk:vBk,aed:vAed,setup:vSetup,pay:vPay,req:vReq,perm:vPerm,map:vMap,home:vHome,att:vAtt,ord:vOrd,nt:vNt,rep:vRep,emp:vEmp,br:vBr,sh:vSh}[tab]();if(tab=="map")initMap();else killMap();if(tab=="att"&&$("geo")&&(!GEO||Date.now()-GEO.ts>45000))refreshGeo();navTrack();updPushBar();markKind()
 }
 function vLogin(){return'<div style="text-align:center;margin:6px 0 14px"><img alt="Darahem Pharmacy" src="'+LOGO+'" style="width:190px;height:190px;border-radius:24px"></div><div class="card"><h2>تسجيل الدخول</h2><label>اسم المستخدم أو الإيميل</label><input id="lu" autocapitalize="off" autocomplete="username"><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><button data-a="login" style="width:100%;margin-top:12px">دخول</button></div>'}
 
@@ -425,6 +425,23 @@ async function vCt(){
   h+='<div class="card"><h2>التواصل مع الإدارات</h2>'+(list.length?list.map(x=>'<div class="it"><div data-a="ctopen" data-id="'+x.id+'" style="cursor:pointer"><b>'+esc(x.title)+'</b><br><small class="msg" dir="ltr">'+esc(x.phone)+"</small>"+(x.note?'<br><small class="msg">'+esc(x.note)+"</small>":"")+"</div>"+(CTO==x.id?'<div class="row" style="margin-top:8px;gap:8px"><a '+lk+' href="tel:'+ctTel(x.phone)+'">📞 اتصال</a><a '+lk+' href="https://wa.me/'+ctWa(x.phone)+'" target="_blank" rel="noopener">💬 واتساب</a></div>':"")+(mgr?'<div class="row" style="margin-top:8px"><button class="sec" data-a="ctedit" data-id="'+x.id+'">تعديل</button><button class="sec" data-a="ctdel" data-id="'+x.id+'">حذف</button></div>':"")+"</div>").join(""):'<p class="msg">'+(mgr?"لسه مفيش أرقام، أضف أول رقم من فوق.":"لسه مفيش أرقام.")+"</p>")+'<p class="msg" style="margin-top:8px">دوس على الاسم وهتظهر لك خيارات الاتصال والواتساب.</p></div>';
   return h
 }
+function pfColor(s){return s==null?"#888":s>=75?"var(--ac)":s>=50?"#d9a400":"var(--rd)"}
+let PFM=null;
+async function vPf(){
+  const now=new Date(),m=PFM||(now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-01");
+  const {data,error}=await sb.rpc("performance_report",{p_month:m});
+  let h='<div class="card"><h2>تقييم الأداء الشهري</h2><label>الشهر</label><input type="month" id="pf_m" value="'+m.slice(0,7)+'" onchange="PFM=this.value+\'-01\';render()"></div>';
+  if(error)return h+'<div class="card"><p class="msg">'+esc(error.message)+"</p></div>";
+  const rows=data||[];
+  h+='<div class="card"><h2>النتيجة ('+rows.length+")</h2>"+(rows.length?rows.map(x=>'<div class="it"><b>'+esc(x.full_name)+'</b> <small class="msg">'+(ROLES[x.role]||"")+" | "+esc(bn(x.branch_id))+'</small><br><small>أيام مطلوبة: '+x.expected_days+" | حضر: "+x.present_days+" | إجازة: "+x.leave_days+" | تأخير: "+x.late_days+'</small><br><b style="color:'+pfColor(x.score)+'">'+(x.score==null?"لا يوجد تقييم بعد":"النتيجة: "+x.score+"%")+"</b></div>").join(""):'<p class="msg">لا يوجد موظفون لعرضهم.</p>')+"</div>";
+  return h
+}
+async function vAu(){
+  const {data,error}=await sb.rpc("audit_list",{p_limit:100});
+  if(error)return'<div class="card"><p class="msg">'+esc(error.message)+"</p></div>";
+  const rows=data||[];
+  return'<div class="card"><h2>سجل التغييرات (آخر '+rows.length+' عملية)</h2>'+(rows.length?rows.map(x=>'<div class="it"><b>'+esc(x.actor_name||"-")+'</b> <small class="msg">'+dt(x.created_at)+"</small><br><small>"+esc(x.action)+(x.target_table?" | "+esc(x.target_table)+" #"+esc(x.target_id):"")+"</small>"+(x.detail?'<br><small class="msg">'+esc(JSON.stringify(x.detail))+"</small>":"")+"</div>").join(""):'<p class="msg">لا يوجد تغييرات مسجلة بعد.</p>')+"</div>"
+}
 async function vNt(){
   const {data}=await sb.from("notifications").select("*").eq("user_id",me.id).order("id",{ascending:false}).limit(50);
   const rows=data||[];
@@ -698,7 +715,7 @@ function exportPay(){
 }
 let RQ={f:"all",q:"",id:null,form:null,items:[]};
 const RS={in_progress:"جاري الطلب",ordered:"تم الطلب",arrived:"تم الوصول للفرع",delivered:"تم التسليم",unavailable:"أصناف غير متوفرة حالياً"};
-const PL={home:"الشاشة الرئيسية (لوحة التحكم)",attendance:"تسجيل الحضور",reports:"التقارير",employees:"الموظفون",branches:"الفروع",shifts:"الورديات",map:"الخريطة",orders:"عرض طلبات التوصيل",orders_add:"إضافة طلبات توصيل",orders_edit:"تعديل بيانات الطلب",orders_assign:"إسناد / إعادة إسناد الطلب",orders_status:"تغيير حالة الطلب يدوياً والإلغاء",orders_archive:"أرشفة الطلبات",orders_delete:"حذف الطلب",orders_work:"تنفيذ خطوات الطلب (قبول، استلام، في الطريق، تسليم)",requests:"طلبات العملاء",remit:"التوريد (استلام نقدية المناديب)",payroll:"المستحقات والرواتب",field_attendance:"الدوام الميداني (التسجيل خارج نطاق الفرع)",attendance_edit:"تعديل الحضور يدوياً",my_pay:"عرض مستحقاتي (قسيمة راتبه الخاصة)",export:"تصدير ملفات Excel",requests_delete:"حذف طلبات العملاء",notify_courier_att:"إشعارات حضور وانصراف المناديب",multi_punch:"تسجيل حضور وانصراف أكثر من مرة في اليوم",leave_manage:"الموافقة على طلبات الإجازات",contacts_manage:"إدارة أرقام التواصل"};
+const PL={home:"الشاشة الرئيسية (لوحة التحكم)",attendance:"تسجيل الحضور",reports:"التقارير",employees:"الموظفون",branches:"الفروع",shifts:"الورديات",map:"الخريطة",orders:"عرض طلبات التوصيل",orders_add:"إضافة طلبات توصيل",orders_edit:"تعديل بيانات الطلب",orders_assign:"إسناد / إعادة إسناد الطلب",orders_status:"تغيير حالة الطلب يدوياً والإلغاء",orders_archive:"أرشفة الطلبات",orders_delete:"حذف الطلب",orders_work:"تنفيذ خطوات الطلب (قبول، استلام، في الطريق، تسليم)",requests:"طلبات العملاء",remit:"التوريد (استلام نقدية المناديب)",payroll:"المستحقات والرواتب",field_attendance:"الدوام الميداني (التسجيل خارج نطاق الفرع)",attendance_edit:"تعديل الحضور يدوياً",my_pay:"عرض مستحقاتي (قسيمة راتبه الخاصة)",export:"تصدير ملفات Excel",requests_delete:"حذف طلبات العملاء",notify_courier_att:"إشعارات حضور وانصراف المناديب",multi_punch:"تسجيل حضور وانصراف أكثر من مرة في اليوم",leave_manage:"الموافقة على طلبات الإجازات",contacts_manage:"إدارة أرقام التواصل",performance_view:"عرض تقييم الأداء"};
 function syncItems(){const iq=document.querySelectorAll(".iq");RQ.items=[...document.querySelectorAll(".in")].map((el,i)=>({n:el.value.trim(),q:parseFloat(iq[i].value)||1,u:(RQ.items[i]||{}).u||false}))}
 async function vPerm(){
   const {data}=await sb.from("role_permissions").select("*");
