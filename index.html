@@ -465,15 +465,26 @@ async function vAn(){
     :('<div class="card"><h2>إرسال رسالة سريعة</h2><label>العنوان</label><input id="an_t" placeholder="مثلاً: اجتماع عاجل"><label>نص الرسالة (اختياري)</label><input id="an_b"><label style="margin-top:6px">المستلمون</label><div class="row" style="margin-bottom:6px"><button class="sec" data-a="anall" data-v="1">تحديد الكل</button><button class="sec" data-a="anall" data-v="0">إلغاء التحديد</button></div><div style="max-height:220px;overflow-y:auto;border:1px solid var(--bd);border-radius:9px;padding:8px">'+ANE.map(x=>'<label style="display:flex;align-items:center;gap:8px;padding:5px 0"><input type="checkbox" class="an_u" value="'+x.id+'"> '+esc(x.full_name)+' <small class="msg">('+(ROLES[x.role]||"")+" | "+esc(bn(x.branch_id))+")</small></label>").join("")+'</div><button data-a="ansend" style="margin-top:10px">إرسال</button></div>');
   if(error)return h+'<div class="card"><p class="msg">'+esc(error.message)+"</p></div>";
   const rows=data||[];
-  h+='<div class="card"><h2>الرسائل المرسلة</h2>'+(rows.length?rows.map(x=>{const n=x.targets.length,rd=x.targets.filter(t=>t.read_at).length;return'<div class="it"><b>'+esc(x.title)+'</b> <small class="msg">'+dt(x.created_at)+"</small>"+(x.body?'<br><small class="msg">'+esc(x.body)+"</small>":"")+'<br><small style="color:'+(rd==n?"var(--ac)":"#d9a400")+'">قُرئت: '+rd+" / "+n+'</small><div style="margin-top:6px">'+x.targets.map(t=>'<div style="font-size:12px;display:flex;justify-content:space-between"><span>'+esc(t.full_name)+'</span><span style="color:'+(t.read_at?"var(--ac)":"#999")+'">'+(t.read_at?"✓ "+dt(t.read_at):"لم تُقرأ بعد")+"</span></div>").join("")+'</div><div class="row" style="margin-top:8px"><button class="sec" data-a="anedit" data-id="'+x.id+'">تعديل</button></div></div>'}).join(""):'<p class="msg">لسه ما بعتّش أي رسالة.</p>')+"</div>";
+  h+='<div class="card"><h2>الرسائل المرسلة</h2>'+(rows.length?rows.map(x=>{const n=x.targets.length,rd=x.targets.filter(t=>t.read_at).length;return'<div class="it"><b>'+esc(x.title)+'</b> <small class="msg">'+dt(x.created_at)+"</small>"+(x.body?'<br><small class="msg">'+linkify(x.body)+"</small>":"")+'<br><small style="color:'+(rd==n?"var(--ac)":"#d9a400")+'">قُرئت: '+rd+" / "+n+'</small><div style="margin-top:6px">'+x.targets.map(t=>'<div style="font-size:12px;display:flex;justify-content:space-between"><span>'+esc(t.full_name)+'</span><span style="color:'+(t.read_at?"var(--ac)":"#999")+'">'+(t.read_at?"✓ "+dt(t.read_at):"لم تُقرأ بعد")+"</span></div>").join("")+'</div><div class="row" style="margin-top:8px"><button class="sec" data-a="anedit" data-id="'+x.id+'">تعديل</button></div></div>'}).join(""):'<p class="msg">لسه ما بعتّش أي رسالة.</p>')+"</div>";
   return h
+}
+function linkify(raw){
+  const e2=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+  const re=/(https?:\/\/[^\s<>"']+)/g;let out="",last=0,m;
+  while((m=re.exec(raw))){
+    out+=e2(raw.slice(last,m.index));
+    const url=m[0].replace(/[),.;:!?]+$/,""),trail=m[0].slice(url.length);
+    out+='<a href="'+e2(url)+'" target="_blank" rel="noopener" style="color:var(--ac);text-decoration:underline;word-break:break-all">'+e2(url)+"</a>"+e2(trail);
+    last=m.index+m[0].length
+  }
+  out+=e2(raw.slice(last));return out
 }
 let ANQ=[],ANQI=0;
 function anShow(){
   if(ANQI>=ANQ.length){const o=document.getElementById("anov");if(o)o.remove();return}
   const a=ANQ[ANQI];let o=document.getElementById("anov");
   if(!o){o=document.createElement("div");o.id="anov";o.style.cssText="position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px";document.body.appendChild(o)}
-  o.innerHTML='<div style="background:var(--sf);border-radius:14px;padding:20px;max-width:380px;width:100%;max-height:80vh;overflow-y:auto"><div style="font-size:12px;color:var(--mu);margin-bottom:6px">رسالة من '+esc(a.sender_name||"الإدارة")+" | "+dt(a.created_at)+'</div><h2 style="margin:0 0 10px">'+esc(a.title)+"</h2>"+(a.body?'<p style="margin:0 0 16px;white-space:pre-wrap">'+esc(a.body)+"</p>":"")+'<button data-a="anack" data-id="'+a.id+'" style="width:100%">تمت القراءة</button></div>'
+  o.innerHTML='<div style="background:var(--sf);border-radius:14px;padding:20px;max-width:380px;width:100%;max-height:80vh;overflow-y:auto"><div style="font-size:12px;color:var(--mu);margin-bottom:6px">رسالة من '+esc(a.sender_name||"الإدارة")+" | "+dt(a.created_at)+'</div><h2 style="margin:0 0 10px">'+esc(a.title)+"</h2>"+(a.body?'<p style="margin:0 0 16px;white-space:pre-wrap">'+linkify(a.body)+"</p>":"")+'<button data-a="anack" data-id="'+a.id+'" style="width:100%">تمت القراءة</button></div>'
 }
 async function checkAnnouncements(){try{const {data,error}=await sb.rpc("announcement_pending");if(error)return;ANQ=data||[];ANQI=0;if(ANQ.length)anShow()}catch(e){}}
 async function vNt(){
