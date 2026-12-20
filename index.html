@@ -428,14 +428,16 @@ async function vCt(){
 function pfColor(s){return s==null?"#888":s>=75?"var(--ac)":s>=50?"#d9a400":"var(--rd)"}
 let PFM=null,PFD=[];
 function pfChart(rows){
-  const r=rows.filter(x=>x.score!=null);
+  const r=rows.filter(x=>x.score!=null).slice().sort((a,b)=>b.score-a.score);
   if(!r.length)return"";
-  const W=320,BH=22,GAP=8,PAD=130,H=r.length*(BH+GAP)+10;
+  const W=340,BH=26,GAP=10,PAD=112,AX=W-PAD,H=r.length*(BH+GAP)+34;
+  const grid=[0,25,50,75,100].map(g=>{const x=AX-(g/100)*AX;return'<line x1="'+x+'" y1="20" x2="'+x+'" y2="'+H+'" stroke="var(--bd)" stroke-dasharray="2,3"></line><text x="'+x+'" y="14" text-anchor="middle" font-size="10" fill="var(--mu)">'+g+"%</text>"}).join("");
   const bars=r.map((x,i)=>{
-    const y=i*(BH+GAP)+5,w=Math.max(2,(x.score/100)*(W-PAD));
-    return '<text x="'+(PAD-8)+'" y="'+(y+BH/2+4)+'" text-anchor="end" font-size="11" fill="var(--tx)">'+esc(x.full_name.length>14?x.full_name.slice(0,13)+"…":x.full_name)+'</text><rect x="'+PAD+'" y="'+y+'" width="'+w+'" height="'+BH+'" rx="4" fill="'+pfColor(x.score)+'"></rect><text x="'+(PAD+w+6)+'" y="'+(y+BH/2+4)+'" font-size="11" fill="var(--tx)">'+x.score+"%</text>"
+    const y=i*(BH+GAP)+26,w=Math.max(2,(x.score/100)*AX),nm=x.full_name.length>16?x.full_name.slice(0,15)+"…":x.full_name;
+    return '<text x="'+(AX+10)+'" y="'+(y+BH/2+4)+'" text-anchor="start" font-size="12" fill="var(--tx)" font-weight="600">'+esc(nm)+'</text><rect x="'+(AX-w)+'" y="'+y+'" width="'+w+'" height="'+BH+'" rx="6" fill="'+pfColor(x.score)+'"></rect><text x="'+(AX-w-8)+'" y="'+(y+BH/2+4)+'" text-anchor="end" font-size="12" font-weight="700" fill="var(--tx)">'+x.score+"%</text>"
   }).join("");
-  return'<div class="card"><h2>رسم بياني للنتائج</h2><div style="overflow-x:auto"><svg viewBox="0 0 '+W+" "+H+'" style="width:100%;max-width:420px;height:auto"><line x1="'+PAD+'" y1="0" x2="'+PAD+'" y2="'+H+'" stroke="var(--bd)"></line>'+bars+"</svg></div></div>"
+  const legend='<div class="row" style="justify-content:flex-start;gap:14px;margin-top:8px;font-size:12px"><span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--ac);margin-inline-end:4px"></span>75% فأكثر</span><span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#d9a400;margin-inline-end:4px"></span>50% - 74%</span><span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--rd);margin-inline-end:4px"></span>أقل من 50%</span></div>';
+  return'<div class="card"><h2>رسم بياني للنتائج</h2><svg viewBox="0 0 '+W+" "+H+'" style="width:100%;height:auto;direction:ltr"><line x1="'+AX+'" y1="18" x2="'+AX+'" y2="'+H+'" stroke="var(--bd)"></line>'+grid+bars+"</svg>"+legend+"</div>"
 }
 async function vPf(){
   const now=new Date(),m=PFM||(now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-01");
