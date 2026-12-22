@@ -101,7 +101,7 @@ const DID=(()=>{try{let d=localStorage.getItem("did");if(!d){d=(window.crypto&&c
 const URL_="https://tzivcmkzkgpzkhpnudbp.supabase.co",KEY="sb_publishable_tRq9m7SyJQW3vVCfYVQ1Jw_RawfN87s";
 const sb=supabase.createClient(URL_,KEY);
 const ROLES={gm:"مدير عام",courier:"مندوب توصيل",supervisor:"مشرف مناديب",pharmacist:"صيدلي",assistant:"مساعد صيدلي",branch_manager:"مدير فرع",admin:"إداري",accountant:"محاسب",coder:"تكويد"};
-const IC={home:"🏠",att:"🕒",rep:"📊",ord:"📦",map:"🗺️",req:"🛒",aed:"✏️",pay:"💰",rem:"💵",perm:"🔑",setup:"⚙️",nt:"🔔",me:"👤",bk:"💾",emp:"👥",br:"🏪",lv:"🌴",ct:"📞",pf:"📈",au:"📜",an:"📢",sh:"⏰"};
+const IC={home:"🏠",att:"🕒",rep:"📊",ord:"📦",map:"🗺️",req:"🛒",aed:"✏️",pay:"💰",rem:"💵",perm:"🔑",setup:"⚙️",nt:"🔔",me:"👤",bk:"💾",emp:"👥",br:"🏪",lv:"🌴",ct:"📞",ch:"🗨️",pf:"📈",au:"📜",an:"📢",sh:"⏰"};
 const TABS=[["home","الرئيسية",null],["att","الحضور","attendance"],["lv","الإجازات",null],["ct","التواصل",null],["ch","دردشة الموظفين",null],["pf","الأداء",null],["an","رسائل سريعة",null],["rep","التقارير","reports"],["ord","الطلبات","orders"],["map","الخريطة","map"],["req","طلبات العملاء","requests"],["aed","تعديل الحضور","attendance_edit"],["pay","المستحقات والرواتب","payroll"],["rem","التوريد","remit"],["perm","الصلاحيات",null],["setup","تهيئة النظام","branches"],["nt","الإشعارات",null],["me","حسابي",null],["bk","النسخ الاحتياطي",null],["emp","الموظفون","employees"],["br","الفروع","branches"],["sh","الورديات","shifts"]];
 let me=null,perms=[],tab="att",C={b:[],s:[]},unread=0,ch=null,AC=null;
 const $=i=>document.getElementById(i);
@@ -123,7 +123,7 @@ async function boot(){
   const bd=await sb.rpc("bind_device",{p_device:DID});if(bd.error){me=null;toast(bd.error.message);await sb.auth.signOut();return render()}
   me=p;
   const r=await sb.from("role_permissions").select("permission").eq("role",p.role);
-  perms=(r.data||[]).map(x=>x.permission);await refreshUnread();listen();pushSync();ensureTrack();checkUpdate();checkAnnouncements();if(tab=="att"&&can("home"))tab="home";
+  perms=(r.data||[]).map(x=>x.permission);await refreshUnread();listen();pushSync();ensureTrack();checkUpdate();checkAnnouncements();chatSub();if(tab=="att"&&can("home"))tab="home";
   await loadRef();render()
 }
 async function loadRef(){
@@ -134,10 +134,10 @@ async function render(){
   $("lo").style.display=me?"block":"none";$("mb").style.display=me?"block":"none";$("mb").textContent=unread?"☰ ("+unread+")":"☰";
   $("who").textContent=me?me.full_name+" - "+ROLES[me.role]:"";
   if(!me){$("bkbar").style.display="none";$("pushbar").style.display="none";$("v").innerHTML=vLogin();$("dr").innerHTML="";document.body.classList.remove("mo");return}
-  const tabs=TABS.filter(t=>t[0]=="att"||t[0]=="lv"||t[0]=="ct"||t[0]=="nt"||(t[0]=="pf"&&can("performance_view"))||(t[0]=="au"&&me.role=="gm")||(t[0]=="an"&&can("announcement_send"))||t[0]=="me"||(t[0]=="pay"&&can("my_pay"))||(t[0]=="home"?can("home"):can(t[2]))||(t[0]=="ord"&&me.role=="courier"));
+  const tabs=TABS.filter(t=>t[0]=="att"||t[0]=="lv"||t[0]=="ct"||t[0]=="ch"||t[0]=="nt"||(t[0]=="pf"&&can("performance_view"))||(t[0]=="au"&&me.role=="gm")||(t[0]=="an"&&can("announcement_send"))||t[0]=="me"||(t[0]=="pay"&&can("my_pay"))||(t[0]=="home"?can("home"):can(t[2]))||(t[0]=="ord"&&me.role=="courier"));
   if(!tabs.some(t=>t[0]==tab))tab="att";
   $("dr").innerHTML='<div class="dh"><b>'+esc(me.full_name)+"</b><small>"+ROLES[me.role]+"</small></div>"+tabs.map(t=>'<button data-t="'+t[0]+'" class="'+(t[0]==tab?"on":"")+'"><span class="ic">'+(IC[t[0]]||"•")+'</span><span class="lb">'+(t[0]=="pay"&&!can("payroll")?"مستحقاتي":t[1])+(t[0]=="nt"&&unread?" ("+unread+")":"")+(TK[t[0]]?bdg(TK[t[0]]):"")+"</span></button>").join("")+(DI?'<button class="sec" data-a="install" style="margin-top:12px">تثبيت التطبيق على الجهاز</button>':"");
-  $("v").innerHTML=await {lv:vLv,ct:vCt,pf:vPf,au:vAu,an:vAn,rem:vRem,me:vMe,bk:vBk,aed:vAed,setup:vSetup,pay:vPay,req:vReq,perm:vPerm,map:vMap,home:vHome,att:vAtt,ord:vOrd,nt:vNt,rep:vRep,emp:vEmp,br:vBr,sh:vSh}[tab]();if(tab=="map")initMap();else killMap();if(tab=="att"&&$("geo")&&(!GEO||Date.now()-GEO.ts>45000))refreshGeo();navTrack();updPushBar();markKind()
+  $("v").innerHTML=await {lv:vLv,ct:vCt,ch:vCh,pf:vPf,au:vAu,an:vAn,rem:vRem,me:vMe,bk:vBk,aed:vAed,setup:vSetup,pay:vPay,req:vReq,perm:vPerm,map:vMap,home:vHome,att:vAtt,ord:vOrd,nt:vNt,rep:vRep,emp:vEmp,br:vBr,sh:vSh}[tab]();if(tab=="map")initMap();else killMap();if(tab=="att"&&$("geo")&&(!GEO||Date.now()-GEO.ts>45000))refreshGeo();navTrack();updPushBar();markKind()
 }
 function vLogin(){return'<div style="text-align:center;margin:6px 0 14px"><img alt="Darahem Pharmacy" src="'+LOGO+'" style="width:190px;height:190px;border-radius:24px"></div><div class="card"><h2>تسجيل الدخول</h2><label>اسم المستخدم أو الإيميل</label><input id="lu" autocapitalize="off" autocomplete="username"><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><button data-a="login" style="width:100%;margin-top:12px">دخول</button></div>'}
 
@@ -487,6 +487,35 @@ function anShow(){
   o.innerHTML='<div style="background:var(--sf);border-radius:14px;padding:20px;max-width:380px;width:100%;max-height:80vh;overflow-y:auto"><div style="font-size:12px;color:var(--mu);margin-bottom:6px">رسالة من '+esc(a.sender_name||"الإدارة")+" | "+dt(a.created_at)+'</div><h2 style="margin:0 0 10px">'+esc(a.title)+"</h2>"+(a.body?'<p style="margin:0 0 16px;white-space:pre-wrap">'+linkify(a.body)+"</p>":"")+'<button data-a="anack" data-id="'+a.id+'" style="width:100%">تمت القراءة</button></div>'
 }
 async function checkAnnouncements(){try{const {data,error}=await sb.rpc("announcement_pending");if(error)return;ANQ=data||[];ANQI=0;if(ANQ.length)anShow()}catch(e){}}
+let CHW=null,CHM=[],CHCHAN=null;
+function chatSub(){
+  if(CHCHAN)return;
+  CHCHAN=sb.channel("chat-"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"chat_messages",filter:"recipient=eq."+me.id},p=>{
+    const m=p.new;
+    if(CHW&&m.sender==CHW){CHM.push(m);sb.rpc("chat_mark_read",{p_with:CHW});if(tab=="ch")render()}
+    else if(tab=="ch")render()
+  }).subscribe()
+}
+async function openChat(uid){CHW=uid;CHM=[];render();
+  const {data,error}=await sb.from("chat_messages").select("*").or("and(sender.eq."+me.id+",recipient.eq."+uid+"),and(sender.eq."+uid+",recipient.eq."+me.id+")").order("id",{ascending:true}).limit(200);
+  if(!error){CHM=data||[];await sb.rpc("chat_mark_read",{p_with:uid})}
+  render()
+}
+async function vCh(){
+  chatSub();
+  if(CHW){
+    await loadANE();const p=ANE.find(x=>x.id==CHW)||{full_name:"-"};
+    const rows=CHM.map(m=>{const mine=m.sender==me.id;return'<div style="display:flex;justify-content:'+(mine?"flex-end":"flex-start")+';margin:4px 0"><div style="max-width:75%;background:'+(mine?"var(--ac)":"var(--sf)")+";color:"+(mine?"#fff":"var(--tx)")+';border:1px solid var(--bd);border-radius:12px;padding:8px 12px"><div style="white-space:pre-wrap">'+esc(m.body)+'</div><div style="font-size:10px;opacity:.7;margin-top:3px">'+dt(m.created_at)+"</div></div></div>"}).join("");
+    return'<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">'+esc(p.full_name)+'</h2><button class="sec" data-a="chback">رجوع للمحادثات</button></div></div><div class="card" style="min-height:200px">'+(rows||'<p class="msg">ابدأ المحادثة...</p>')+'</div><div class="card"><div class="row"><input id="ch_m" placeholder="اكتب رسالة..." style="flex:1" onkeydown="if(event.key===\'Enter\'){event.preventDefault();document.querySelector(\'[data-a=chsend]\').click()}"><button data-a="chsend">إرسال</button></div></div>'
+  }
+  await loadANE();
+  const {data,error}=await sb.rpc("chat_threads");
+  if(error)return'<div class="card"><p class="msg">'+esc(error.message)+"</p></div>";
+  const rows=data||[],known=new Set(rows.map(x=>x.with_id)),rest=ANE.filter(x=>!known.has(x.id));
+  let h='<div class="card"><h2>المحادثات</h2>'+(rows.length?rows.map(x=>'<div class="it" data-a="chopen" data-id="'+x.with_id+'" style="cursor:pointer"><div class="row" style="justify-content:space-between"><b>'+esc(x.full_name)+"</b>"+(x.unread?'<span style="background:var(--rd);color:#fff;border-radius:10px;padding:1px 8px;font-size:12px">'+x.unread+"</span>":"")+'</div><small class="msg">'+(x.last_sender==me.id?"أنت: ":"")+esc((x.last_body||"").slice(0,60))+" | "+dt(x.last_at)+"</small></div>").join(""):'<p class="msg">لسه مفيش محادثات.</p>')+"</div>";
+  h+='<div class="card"><h2>بدء محادثة جديدة</h2>'+(rest.length?rest.map(x=>'<div class="it" data-a="chopen" data-id="'+x.id+'" style="cursor:pointer"><b>'+esc(x.full_name)+'</b> <small class="msg">('+(ROLES[x.role]||"")+" | "+esc(bn(x.branch_id))+")</small></div>").join(""):'<p class="msg">لا يوجد موظفون آخرون.</p>')+"</div>";
+  return h
+}
 async function vNt(){
   const {data}=await sb.from("notifications").select("*").eq("user_id",me.id).order("id",{ascending:false}).limit(50);
   const rows=data||[];
@@ -947,6 +976,9 @@ document.addEventListener("click",async ev=>{
   else if(a=="anedcancel"){ANED=null;render()}
   else if(a=="anedsave"){const ti=val("an_t"),bd=val("an_b");if(!ti)return toast("اكتب عنوان الرسالة");const {error}=await sb.rpc("announcement_edit",{p_id:Number(t.dataset.id),p_title:ti,p_body:bd});if(error)return toast(error.message);ANED=null;toast("تم حفظ التعديل، هتظهر الرسالة تاني للمستلمين");render()}
   else if(a=="anack"){const {error}=await sb.rpc("announcement_ack",{p_id:Number(t.dataset.id)});if(error)return toast(error.message);ANQI++;anShow()}
+  else if(a=="chopen"){await openChat(t.dataset.id)}
+  else if(a=="chback"){CHW=null;CHM=[];render()}
+  else if(a=="chsend"){const b=val("ch_m").trim();if(!b)return;const inp=$("ch_m");inp.value="";const {data,error}=await sb.rpc("chat_send",{p_to:CHW,p_body:b});if(error){toast(error.message);inp.value=b;return}CHM.push(data);render()}
   else if(a=="ctopen"){CTO=CTO==t.dataset.id?null:t.dataset.id;render()}
   else if(a=="ctedit"){CTE=t.dataset.id;render();scrollTo(0,0)}
   else if(a=="ctcancel"){CTE=null;render()}
