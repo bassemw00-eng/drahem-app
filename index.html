@@ -542,8 +542,8 @@ function startTrack(){
     (async()=>{
       const h=await trackHeaders();
       await NBG.requestPermissions().catch(()=>{});
-      const o={backgroundTitle:"صيدليات دراهم",backgroundMessage:"الدوام نشط",requestPermissions:true,stale:false,distanceFilter:20};
-      if(h){o.url=URL_+"/rest/v1/rpc/track_location";o.headers=h;o.minIntervalMs=20000}
+      const o={backgroundTitle:"صيدليات دراهم",backgroundMessage:"الدوام نشط",requestPermissions:true,stale:false,distanceFilter:0};
+      if(h){o.url=URL_+"/rest/v1/rpc/track_location";o.headers=h;o.minIntervalMs=60000}
       await NBG.start(o,(l,er)=>{
         if(er){if(er.code==="NOT_AUTHORIZED")toast("فعّل إذن الموقع للتطبيق من الإعدادات");return}
         if(l)onLoc(l.latitude,l.longitude,l.accuracy)
