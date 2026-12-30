@@ -393,7 +393,7 @@ async function markKind(){
   await sb.from("notifications").update({read:true}).eq("user_id",me.id).eq("kind",k).eq("read",false);
   await refreshUnread();const m=$("mb");if(m)m.textContent=unread?"☰ ("+unread+")":"☰"
 }
-function listen(){if(ch)return;ch=sb.channel("nt-"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:"user_id=eq."+me.id},p=>{beep();toast(p.new.title+(p.new.body?": "+p.new.body:""));UC[p.new.kind||"general"]=(UC[p.new.kind||"general"]||0)+1;unread++;if(!(tab=="ord"&&O.form)&&tab!="map"&&!(tab=="req"&&RQ.form))render()}).subscribe()}
+function listen(){if(ch)return;ch=sb.channel("nt-"+me.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:"user_id=eq."+me.id},p=>{checkAnnouncements();beep();toast(p.new.title+(p.new.body?": "+p.new.body:""));UC[p.new.kind||"general"]=(UC[p.new.kind||"general"]||0)+1;unread++;if(!(tab=="ord"&&O.form)&&tab!="map"&&!(tab=="req"&&RQ.form))render()}).subscribe()}
 const LVT={annual:"اعتيادية",casual:"عارضة",sick:"مرضية",unpaid:"بدون أجر"};
 const LVS={pending:["قيد المراجعة","#d9a400"],approved:["تمت الموافقة","var(--ac)"],rejected:["مرفوضة","var(--rd)"],cancelled:["ملغاة","#888"]};
 const lvChip=s=>{const x=LVS[s]||[s,"#888"];return'<span style="border:1px solid '+x[1]+';color:'+x[1]+';border-radius:12px;padding:2px 10px;font-size:12px">'+x[0]+"</span>"};
@@ -486,7 +486,8 @@ function anShow(){
   if(!o){o=document.createElement("div");o.id="anov";o.style.cssText="position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px";document.body.appendChild(o)}
   o.innerHTML='<div style="background:var(--sf);border-radius:14px;padding:20px;max-width:380px;width:100%;max-height:80vh;overflow-y:auto"><div style="font-size:12px;color:var(--mu);margin-bottom:6px">رسالة من '+esc(a.sender_name||"الإدارة")+" | "+dt(a.created_at)+'</div><h2 style="margin:0 0 10px">'+esc(a.title)+"</h2>"+(a.body?'<p style="margin:0 0 16px;white-space:pre-wrap">'+linkify(a.body)+"</p>":"")+'<button data-a="anack" data-id="'+a.id+'" style="width:100%">تمت القراءة</button></div>'
 }
-async function checkAnnouncements(){try{const {data,error}=await sb.rpc("announcement_pending");if(error)return;ANQ=data||[];ANQI=0;if(ANQ.length)anShow()}catch(e){}}
+async function checkAnnouncements(){if(!me||document.getElementById("anov"))return;try{const {data,error}=await sb.rpc("announcement_pending");if(error)return;ANQ=data||[];ANQI=0;if(ANQ.length)anShow()}catch(e){}}
+setInterval(()=>{if(me&&!document.hidden)checkAnnouncements()},20000);
 let CHW=null,CHM=[],CHCHAN=null;
 function chatSub(){
   if(CHCHAN)return;
